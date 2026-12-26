@@ -48,6 +48,38 @@ function pathQuality(path,j){
  }
  return peak*2.1+bending*.7+change*.18+absolute*.55+.085*path.L/j.lw
 }
+// In a curved approach the useful tangent may be well past the displayed
+// lane port. Retain both lane traces and fit only the crossing between
+// them. Rank the candidates before the more expensive swept-body check.
+function approachBends(x,trial,mask){
+ const {j,a,b}=x;
+ if(x.ban||j.ring||j.fork||j.tap||j.type==='uturn'||a.arm===b.arm||a.pocket||b.pocket)return null;
+ function samples(l,inward){
+  const result=[],h=Math.min(lw(l.g)*.05,Math.abs(l.arm.s-l.s)*.25);
+  if(h<.0001)return result;
+  for(const r of [0,.28,.55,.78,1]){
+   const s=l.arm.s+(l.s-l.arm.s)*r,p=lanePoint(l,s);
+   const v=inward?vec(lanePoint(l,s-l.d*h),p):vec(p,lanePoint(l,s+l.d*h));
+   const pts=inward?leg(l,l.s,s):leg(l,s,l.s);
+   result.push({p,v,pts})
+  }
+  return result
+ }
+ const entry=samples(a,true),exit=samples(b,false);
+ if(!entry.some(t=>dot(t.v,a.v)<.97)&&!exit.some(t=>dot(t.v,b.v)<.97))return null;
+ const opts=[];
+ for(const l of entry)for(const r of exit){
+  const d=dist(l.p,r.p),u=vec(l.p,r.p);
+  if(d<j.size.wid*.5||dot(l.v,u)<-.25||dot(r.v,u)<-.25)continue;
+  for(const k of [.3,.44]){
+   const pts=l.pts.concat(cubic(l.p,r.p,l.v,r.v,d*k,d*k,40),r.pts);
+   opts.push(trial(pts))
+  }
+ }
+ opts.sort((a,b)=>a.score-b.score);
+ for(const q of opts)if(!footprint(j,q.way,mask))return {...q,bad:null};
+ return null
+}
 function fitTurn(x,opts,start,end,mask){
  const {j,a,b}=x;
  const trial=pts=>{
@@ -94,5 +126,5 @@ function fitTurn(x,opts,start,end,mask){
   q.bad=footprint(j,q.way,mask);
   if(!q.bad)return q
  }
- return bypassTurn(x,set,start,end,mask)||fallback
+ return approachBends(x,trial,mask)||bypassTurn(x,set,start,end,mask)||fallback
 }

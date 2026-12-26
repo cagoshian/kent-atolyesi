@@ -1,8 +1,16 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-66) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-67) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 6.7
+
+- Asfalt Düzenle, köşeleri aynı kottaki yol, dönel kavşak ve asfalt yüzeylerine göre ayıklar. Yüzeyin altında kalan eski düzenlemeler saklanır ve görünen köşelerin seçimini engellemez.
+- Refüj çizerken ve noktalarını taşırken imleç karşı yönlü taşıt yollarının birbirine bakan asfalt kenarlarının ortasına tutunur. Alt tuşu yakalamayı geçici olarak kapatır.
+- Ayrı taşıt yollarının fiziksel olarak ayrık uçları aynı bağlantı numarasını paylaşmışsa açıkça eşleşen kollar ayrıştırılır. Gerçek yan kol bulunan bir birleşimde yol birleştirme koruması devam eder.
+- Bir kavşakta başlayıp aynı bağlantı noktasında biten çok kısa bölümler yapay giriş ve çıkış üretmez. Bölünmüş yollarda karşı yöne dönüş için iç şeritler eşleştirilir.
+- Virajlı kollarda ilk dönüş eğrileri sığmazsa araç şerit izini takip ederek daha kısa bir geçiş arar. Tek yön, levha, şerit oku ve araç gövdesi kontrolleri geçerlidir.
 
 ## v3.0 Beta 6.6
 

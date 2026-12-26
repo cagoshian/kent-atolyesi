@@ -61,7 +61,7 @@ function dragOutline(d,o){
   else if(closedArea(o.k))s='<g opacity=".6">'+fill(o.p,o.tone||'#339f86')+'</g>';
   s+=line(g.samples,'#fff',2.8/z)+line(g.samples,'#07846b',1.6/z);
   s+=o.p.map((p,i)=>dotHandle(p,i===d.i,'#06765a')).join('');
-  if(d.type==='vertex'&&laneGuide&&roadLike(o))s+=laneMarkers(laneGuide);
+  if(d.type==='vertex'&&laneGuide&&(roadLike(o)||o.k==='median'&&laneGuide.kind==='medianGap'))s+=laneMarkers(laneGuide);
   if(d.type==='vertex'&&apronGuide&&o.k==='apron')s+=dotHandle(apronGuide.p,true,'#eb8011',5);
   $('overlay').innerHTML=s
  })

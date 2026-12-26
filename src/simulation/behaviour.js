@@ -373,7 +373,19 @@ function desiredV(c,s=c.s,v=c.v,step=1,predict=false){
 function groupNodes(){
  const groups=new Map(),owners=new Map(),near=[];
  for(const g of roads){g.interiorOnly=false;g.innerEnds=new Set()}
+ // Both ends of a short subdivision can be seated on the same pin.
+ // It has pavement, but no outward lane, spawn point or route endpoint.
+ const stubs=new Set();
+ for(const g of roads){
+  const [a,b]=g.o.pins||[];
+  if(a?.n&&a.n===b?.n&&g.L<=lw(g)*.85)stubs.add(g)
+ }
  for(const j of nodes){
+  if(!j.ring&&!j.fork&&j.arms.some(a=>stubs.has(a.g))){
+   j.internal=new Set(j.arms.filter(a=>stubs.has(a.g)).map(a=>a.g));
+   j.arms=j.arms.filter(a=>!stubs.has(a.g));
+   j.type=j.arms.length===3?'tee':j.arms.length===2?'seam':'cross'
+  }
   groups.set(j,[j]);
   if(j.ring||j.type==='uturn'||j.arms.length<2)continue;
   for(const a of j.arms){
@@ -404,7 +416,7 @@ function groupNodes(){
  for(const all of new Set(groups.values())){
   if(all.length===1){pool.push(all[0]);continue}
   const border=all.flatMap(j=>j.arms),kept=new Set(border),graph=new Map(all.map(j=>[j,[]]));
-  const internal=new Set();
+  const internal=new Set(all.flatMap(n=>[...n.internal||[]]));
   for(const {a,b,g,s,t} of links){
    if(!graph.has(a)||!graph.has(b))continue;
    internal.add(g);
@@ -417,7 +429,7 @@ function groupNodes(){
   const p=[0,1].map(i=>all.reduce((x,j)=>x+j.p[i],0)/all.length);
   const j={p,arms,type:arms.length===3?'tee':arms.length===2?'seam':'cross',ins:[],outs:[],moves:[],cluster:all.length,paths:new Map(),internal};
   for(const a of border)if(!kept.has(a)&&endAt(a.g,a.s)!==-1)a.g.innerEnds.add(endAt(a.g,a.s));
-  for(const g of internal)if(!arms.some(a=>a.g===g)&&owners.get(g).size===all.filter(n=>n.arms.some(a=>a.g===g)).length)g.interiorOnly=true;
+  for(const g of internal)if(!arms.some(a=>a.g===g)&&owners.get(g)?.size===all.filter(n=>n.arms.some(a=>a.g===g)).length)g.interiorOnly=true;
   for(const a of arms){a.origin=a.j;a.j=j}
   for(const root of all){
    const paths=new Map([[root,[]]]);
@@ -425,6 +437,9 @@ function groupNodes(){
    j.paths.set(root,paths)
   }
   pool.push(j)
+ }
+ for(const g of stubs)if(!pool.some(j=>j.arms.some(a=>a.g===g))){
+  g.interiorOnly=true;g.innerEnds=new Set([0,1])
  }
  nodes=pool
 }

@@ -107,7 +107,56 @@ function ringSnap(p,road,best){
  }
  return best
 }
+// Sample the left asphalt boundary in driving direction. Independent ways
+// can have unequal widths, opposite digitisation and unrelated vertices.
+function medianSnap(p,except){
+ const reach=10/z,edges=[],level=geoms.get(except)?.o.level;
+ for(const g of roads){
+  const o=g.o;
+  if(o.k!=='road'||!o.dir||level!=null&&o.level!==level)continue;
+  const margin=reach+width(o)+(g.edgePad||0)+o.lw*2;
+  if(g.xmin-margin>p[0]||g.xmax+margin<p[0]||g.ymin-margin>p[1]||g.ymax+margin<p[1])continue;
+  if(!g.medianEdge){
+   const f=pathFrames(g),line=offList(f,s=>outer(g,-o.dir,s));
+   if(o.dir<0)line.reverse();
+   g.medianEdge=line.slice(1).map((b,i)=>{
+    const a=line[i],v=unit(delta(b,a));
+    return {g,a,b,v}
+   })
+  }
+  for(const e of g.medianEdge){
+   const {a,b,v}=e,d=delta(p,a);
+   if(dot(d,v)<-reach-o.lw||dot(delta(p,b),v)>reach+o.lw||Math.abs(cross2(v,d))>reach+2*o.lw)continue;
+   edges.push(e)
+  }
+ }
+ let best=null;
+ for(let i=1;i<edges.length;i++)for(let k=0;k<i;k++){
+  const a=edges[i],b=edges[k],A=a.g.o,B=b.g.o;
+  if(A.id===B.id||A.level!==B.level||dot(a.v,b.v)>-.92)continue;
+  // The transverse section must hit both finite edges. Never extrapolate
+  // through a break in either carriageway.
+  const u=unit(delta(a.v,b.v)),x=q=>dot(delta(q,p),u);
+  const lo=Math.max(x(a.a),x(b.b)),hi=Math.min(x(a.b),x(b.a));
+  if(hi<lo-1e-6||lo>reach||hi<-reach)continue;
+  const t=clamp(0,lo,hi),cut=e=>along(e.a,e.v,(t-x(e.a))/dot(e.v,u));
+  const l=cut(a),r=cut(b),gap=cross2(u,delta(l,r));
+  if(gap<-.0001||gap>3*Math.min(A.lw,B.lw))continue;
+  const q=mix(l,r,.5),err=dist(q,p)*z;
+  if(err>10||best&&best.err<=err||q[0]<0||q[0]>doc.W||q[1]<0||q[1]>doc.H)continue;
+  if(roads.some(h=>{
+   if(h===a.g||h===b.g||h.o.level!==A.level||h.o.k!=='road')return false;
+   const pad=width(h.o)+(h.edgePad||0);
+   if(h.xmin-pad>q[0]||h.xmax+pad<q[0]||h.ymin-pad>q[1]||h.ymax+pad<q[1])return false;
+   const m=project(h,q);
+   return m.s>.001&&m.s<h.L-.001&&m.dist<Math.abs(outer(h,Math.sign(m.off)||1,m.s))
+  }))continue;
+  best={p:q,err,edges:[l,r],kind:'medianGap',text:'Refüj ortası'}
+ }
+ return best
+}
 function laneMarkers(q){
+ if(q.kind==='medianGap')return line(q.edges,'#14b89a',2/z)+dotHandle(q.p,true,'#08765e',5.4);
  if(q.kind==='ring'){
   const color=q.lane?'#157ad4':'#e77817';
   return (q.lane?circle(q.center,q.radius,'none','#61c8ff',1.6/z,'stroke-dasharray="'+6/z+' '+4/z+'"'):'')+dotHandle(q.p,true,color,5.4)

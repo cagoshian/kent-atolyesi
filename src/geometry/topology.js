@@ -20,6 +20,35 @@ function readTopology(o,q){
  })
 }
 function stripLinks(o){delete o.pins;delete o.axis;delete o.dual;delete o.ties}
+// Older splits can leave both offset ends of a dual carriageway with one
+// pin number. Split only unambiguous groups: two separated parallel faces,
+// with every remaining arm physically seated on exactly one of the two.
+function separateDualPins(items){
+ const groups=new Map();
+ for(const o of items)if(roadLike(o))for(const e of [0,1]){
+  const pin=o.pins?.[e];if(!pin?.n)continue;
+  if(!groups.has(pin.n))groups.set(pin.n,[]);
+  groups.get(pin.n).push({o,e,pin,p:pinPos(o,e)})
+ }
+ for(const group of groups.values()){
+  const pair=group.filter(a=>a.o.dual&&a.o.dir);
+  if(pair.length!==2)continue;
+  const [a,b]=pair;
+  if(a.o.dual!==b.o.dual||a.o.dir===b.o.dir||a.e!==b.e||a.o.level!==b.o.level)continue;
+  const sep=dist(a.p,b.p);
+  if(sep<(width(a.o)+width(b.o))*.47)continue;
+  const dir=t=>unit(delta(t.p,t.o.p[t.e?t.o.p.length-2:1]));
+  if(dot(dir(a),dir(b))<.9||Math.abs(dot(dir(a),delta(a.p,b.p)))>sep*.3)continue;
+  const closest=group.map(t=>dist(t.p,a.p)<dist(t.p,b.p)?a:b);
+  if(group.some((t,i)=>t.o.level!==a.o.level||dist(t.p,closest[i].p)>Math.min(.44*sep,width(closest[i].o)*.5+.025)))continue;
+  const id=++uid;
+  group.forEach((t,i)=>{
+   const side=closest[i];
+   if(side===b)t.pin.n=id;
+   if(t.pin.host===axisOf(a.o)||t.pin.host===axisOf(b.o))t.pin.host=axisOf(side.o)
+  })
+ }
+}
 function indexJoints(list){
  jointTable=new Map();
  for(const g of list)for(const e of [0,1]){
@@ -197,6 +226,12 @@ function bakeNetwork(scope=null,legacy=false){
   // the very same node. A cut at each station makes a false self-loop.
   const marks=[],span=(g.o.lw||g.o.w)*.85;
   const caps=list.filter(t=>t.e>=0);
+  // A scoped edit may not visit the existing pin on the neighbouring
+  // segment. Avoid cutting a short piece from that pin back to itself.
+  for(const e of [0,1]){
+   const pin=g.o.pins?.[e];
+   if(pin?.n)caps.push({s:endS(g,e),pin})
+  }
   for(const t of list.filter(t=>t.e<0).sort((a,b)=>a.s-b.s)){
    const same=m=>m.pin.n===t.pin.n&&Math.abs(m.s-t.s)<span;
    if(caps.some(same))continue;
@@ -209,6 +244,7 @@ function bakeNetwork(scope=null,legacy=false){
   changes.set(g.o,assignSections(g,marks));count+=marks.length
  }
  if(count)doc.items=doc.items.flatMap(o=>changes.get(o)||[o]);
+ separateDualPins(doc.items);
  doc.network=1;
  return count
 }
