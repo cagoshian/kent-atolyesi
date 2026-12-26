@@ -1,5 +1,9 @@
 # Değişiklikler
 
+[3.0 betaları](#v30-beta-66) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+
+Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
 ## v3.0 Beta 6.6
 
 - Yol kenarına ve park cebine girişte araçların dönüş boyunca kaplayacağı alan hesaplanır. Yolları çakışıyorsa arkadaki araç, öndekinin manevra alanı boşalana kadar bekler.
@@ -12,3 +16,183 @@
 - Asfalt Düzenle gerçek bağlantı köşelerini gösterir. Geometri asfalt, kaldırım, kenar çizgileri ve simülasyonda ortak kullanılır.
 - Bölünmüş ana yol ve kısa bağlantı parçalarında köşe hesapları iyileştirildi.
 - Git kaynak düzeni, taşınabilir derleyici, yerel geliştirme sunucusu, tarayıcı testleri ve CI eklendi. Bu taşıma uygulama davranışını değiştirmedi.
+
+## v3.0 Beta 6.4
+
+- Dönel kavşağın çevresi halka biçiminde bir yol olarak modellenir. Bağlanan kolun iki kenarı halka üzerinde ayrı ayrı kesilir. Asfalt Düzenle bu kesişimlerdeki köşeleri gösterir.
+- Refüj açıklıklarında yol çizerken şerit merkezleri, tek parça bölünmüş yolların uçlarında ortak yol ekseni yakalanabilir.
+- Zemin seviyesindeki yol tünel veya köprüyle uç uca birleştiğinde orta refüjde gereksiz boşluk oluşması giderildi.
+
+## v3.0 Beta 6.3
+
+- Dönel kavşağa yol bağlarken imleç halka üzerindeki şeritlerin merkezlerini de yakalar.
+- Bağımsız refüj çizerken ilk noktaya tekrar tıklamak şekli kapatır ve içini doldurur. Enter ile bitirilen refüj açık çizgi olarak kalır.
+
+## v3.0 Beta 6.2
+
+- İki yönü ve orta refüjü tek parça olarak çizme yeniden varsayılan oldu. **Yolu ayrı parçalara böl** seçeneği iki tek yönlü yolu ve refüjü bağımsız düzenlemeye açar.
+- Park edilmiş araçlarla daralan sokaklarda, karşılaşan araçların geçiş sırası ve bekleme boşluklarının kullanımı yeniden düzenlendi. Parktan çıkan araçların katılım alanı korunur.
+- Yakın kavşaklarda birbirini tıkayabilecek hareketler birlikte değerlendirilir. Dolu kavşaklara yeni araçların yığılmasını azaltmak için girişler sınırlandırılır.
+- Simülasyon birbirini bekleyen araçların oluşturduğu döngüleri algılar. Duruma göre geçiş iznini geri alır, başka bir yasal rota arar, sağdan geçişi dener veya kuyruktaki araçlara sırayla geri manevra yaptırır.
+
+## v3.0 Beta 6.1
+
+- Kavşaklara açılıp kapatılabilen trafik ışıkları eklendi. Giriş kolları sırayla 15 saniye yeşil alır. Sıradaki kol açılmadan önce tüm kollar 2 saniye kırmızıda kalır.
+- Aynı ışık düzeni kavşak denemelerinde ve şehir trafiğinde kullanılır. Işık ayarı projeyle birlikte kaydedilir.
+
+## v3.0 Beta 6
+
+- Aynı yaklaşımın iki tarafında farklı öncelik levhaları varsa soldaki ve sağdaki şeritler kendi taraflarındaki levhaya uyar. Tek taraftaki levha yaklaşımın tamamına uygulanır.
+- Şeritlere yerleştirilen yön okları sıradaki kavşakta izin verilen manevraları belirler. Otomatik serbest oklar ek kısıtlama getirmez.
+- Otobüs hattı oluştururken durakların yanı sıra geçilecek yollar da sırayla seçilebilir. Küçük otobüsler trafiğe katılır, duraklarda bekler ve varsa durak cebine yanaşır. Uygun yan şeritte boşluk bulan araçlar duran otobüsü geçebilir.
+- Ring seferleri turu sürdürür, diğer otobüsler son durakta seferi tamamlar. Metro araçları da haritada hareket eder.
+- Mahalle ve banliyö türünde ilgi noktaları eklenebilir. Yönlendirme tabelaları bu hedeflere ve diğer ilgi noktalarına bağlanabilir. Tabelaya uyan rotanın seçilme olasılığı artar.
+- Agresif sürüşte yaklaşım boşsa araç DUR levhasında yavaşlayıp geçebilir. Normal sürüşte tam duruş korunur.
+
+## v3.0 Beta 5
+
+- Agresif sürüşte, tek şeritli bir kavşak girişinde genişletilmiş asfalt iki araca yetiyorsa farklı yönlere dönecek araçlar yan yana ilerleyebilir.
+- Otobüs ve metro hatları arasında aktarmalı yolculuklar eklendi. Aktarma sayısı ve duraklara yürüme sınırı ayarlanabilir.
+- Hat raporları durak bazında biniş ve inişleri, aktarma yönlerini ve hat kesimlerindeki tahmini yoğunluğu gösterir. Veriler CSV olarak dışa aktarılabilir.
+- Şehir içi toplu taşıma araçları ve durak cepleri için arayüzde otobüs adı benimsendi.
+
+## v3.0 Beta 4.1
+
+- Bir otoparkın aynı kenarında veya farklı kenarlarında birden fazla giriş ve çıkış tanımlanabilir. Kapılar eklenebilir, taşınabilir ve başka bir yola bağlanabilir.
+- Tek yönlü yol ucunun yönü kapının giriş mi çıkış mı olacağını belirler. Çift yönlü bağlantılar her iki harekete de izin verebilir. Yol kenarı bağlantılarında şerit yönü ve levhalar dikkate alınır.
+- Park sıraları ile kapılar arasındaki iç güzergâhlar hesaplanır. Araçlar erişebildikleri kapıları kullanır, ortak geçişlerde birbirlerine yol verir. Kapı bazında giriş ve çıkış sayıları izlenebilir.
+
+## v3.0 Beta 4
+
+- **Otopark** aracıyla kapalı alan çizme eklendi. Alanın şekli, ölçeği ve sıra yönüne göre park yerleri yerleştirilir ve kapasite hesaplanır. Giriş kenarı ve başlangıç doluluğu ayarlanabilir.
+- Bölge ve şehir trafiğinde araçlar hedef yakınındaki yol kenarı parklarına, ceplere ve otoparklara yönelir. Ayrılan yer başka araca verilmez. Park eden araçlar daha sonra yeni yolculuklara çıkabilir.
+- Uygun yer bulunamazsa araç yol kenarında durarak yolculuğunu tamamlar. Park yeri kullanımı ve araçların hedeflediği yerler simülasyonda izlenebilir.
+- Asfalt kenarlarını ve yol üzerindeki cepleri sürüklerken kullanılan çizim önizlemeleri hızlandırıldı.
+
+## v3.0 Beta 3
+
+- Yol ağı, yol parçaları ve ortak bağlantı noktaları üzerinden yeniden kuruldu. Aynı seviyede kesişen yollar bağlantıda otomatik bölünür. Farklı kotlardan geçen yollar ayrı kalır.
+- **Bağlantılar** aracıyla ortak noktayı taşımak tüm bağlı kolları hareket ettirir. Yolun kendi ucunu sürüklemek o kolu bağlantıdan ayırır.
+- Bölünmüş yol çizimi iki bağımsız tek yönlü yol ve ayrı bir refüj üretir. Çizim sırasında taşıt yolu ekseni ve şerit merkezleri yakalanabilir. Hedeflenen şerit, diğer yasal manevraları kapatmadan öncelik kazanır.
+- Serbest asfaltın köşeleri yol geometrisine bağlanabilir. Simülasyon, yol üzerindeki adaların iki yanından geçebilecek manevraları araştırır.
+- Köşe biçimlendirme işlemleri **Asfalt Düzenle** aracında toplandı. Eski haritalardaki yol bağlantılarını yeni ağa aktarma desteği eklendi.
+
+## v3.0 Beta 2.3
+
+- Yolcular başlangıç ve hedef yakınında uygun duraklar varsa otomobil yerine otobüs veya metro seçebilir. Yürüme mesafesi ve sefer aralığı bu tercihi etkiler.
+- Toplu taşımayı açıp kapatarak talep karşılaştırılabilir. İki nokta arasında uygun hatlar incelenebilir ve ulaşım türlerinin payları görülebilir.
+- Açık ve koyu arayüz temaları eklendi. Tarayıcı son seçimi saklar.
+
+## v3.0 Beta 2.2
+
+- Aynı şeritlerin kesintisiz sürdüğü ve manevraların çakışmadığı yol birleşimleri normal yol devamı olarak tanınır. Bu noktalarda gereksiz kavşak beklemeleri ve frenlemeler azaltıldı.
+- Karar verilirken şerit eşleşmeleri, araç gövdelerinin izleyeceği alanlar ve kullanıcı tarafından konulan kurallar denetlenir.
+
+## v3.0 Beta 2.1
+
+- Aynı başlangıç ve hedef için alternatif rotalar hesaplanabilir. Araçlar farklı güzergâhlar seçebilir, kullanıcı seçenekleri haritada karşılaştırabilir.
+- Tek araç görünümünde levhayla yasaklanan manevralar kırmızı kesikli çizgi ve yasak açıklamasıyla gösterilir. Araç bu manevraları kullanamaz.
+- Yaya geçitlerinde yavaşlama açılıp kapatılabilir. Kasislerdeki hız düşürme korunur.
+- Yol parçaları arasında düz devam eden araçların takibi iyileştirildi. Kuyruklarda parça sınırından kaynaklanan boşluklar azaltıldı.
+
+## v3.0 Beta 2
+
+- **Bina** aracıyla haritaya çokgen yapılar çizilebilir. Binalar ve ilgi noktaları yolculuk üretir. Bina içindeki bir hedef için yakın duvarın yola erişimi dikkate alınır.
+- Bölge trafiği tüm şehrin yol ağı üzerinden planlanır. Bölge dışında başlayıp biten yolculukların seçili sınırdan geçen kısmı da görünür. Araçlar varışta yavaşlayıp sağa yanaşır.
+- **İç yol** türü eklendi. Konut, garaj ve tesis bağlantılarında daha dar bir kesit ve 15 km/sa temel hız kullanılır.
+- Yolun soluna, sağına veya iki tarafına parklanma ve doluluk oranı tanımlanabilir. Park edilmiş araçlar mevcut yol genişliğini kullanır. Daralan kesimlerde araçlar yavaşlar ve boşluklarda birbirlerine yol verir.
+- Sürücülerin hız, takip aralığı ve hızlanma davranışları çeşitlendirildi. Kasisler, yaya geçitleri, hız sınırları ve trafik levhaları sürüşe yansıtıldı.
+- Yakın ve bağlantılı kesişimler simülasyonda tek kavşak olarak ele alınabilir. Ana yol önceliği, dönüş yasakları, dönel kavşakta eş zamanlı geçiş ve kısa yol parçalarındaki manevralar iyileştirildi.
+- Yolu bölme aracı mevcut noktalara tutunur. Yol noktaları sürüklenirken daha hafif bir çizim önizlemesi kullanılır.
+
+## v3.0 Beta 1
+
+- Tek kavşağın yanında **Bölge çiz** ve **Tüm şehir** seçenekleriyle yol ağı üzerinde trafik üretme eklendi. İlgi noktaları, ana yollar ve bölge girişleri yolculuk planlamasında kullanılır.
+- **Normal** ve **Agresif** sürüş seçenekleri eklendi. Agresif modda araçlar diğer manevralarla çakışmadan geçebilecekleri zaman aralıklarını değerlendirir.
+- Dönüş güzergâhları hesaplanırken ek asfalt, genişletilmiş yol kenarları ve yuvarlatılmış köşeler hesaba katılır. Asfalt dolguların yol kenarlarıyla birleşimi iyileştirildi.
+
+## v3.0 Önizleme 2
+
+- Seçili kavşakta birden fazla aracın birlikte hareket ettiği trafik denemeleri eklendi. Giriş kollarına göre talep ve geçiş önceliği ayarlanabilir.
+- Araçlar önlerindeki trafiği, kavşak içindeki çakışmaları ve çıkışta yeterli alan olup olmadığını kontrol eder. Geçişler ve beklemeler sonuç ekranından incelenebilir.
+- Tarla yollarının yüzeyi ve izleri asfalt yollardan önce çizilir. Kesişimde taşıt yolunun üzerinde toprak renkli bir şerit kalması giderildi.
+
+## v3.0 Önizleme 1
+
+- İlk trafik simülasyonu eklendi. Kullanıcı kavşak üzerinde bir giriş ve çıkış şeridi seçerek manevrayı tek araçla deneyebilir, dönüş eğrisini düzenleyebilir ve bağlantıya izin verebilir veya bağlantıyı kapatabilir.
+- Denetim ekranı kopuk uçları ve sorunlu manevraları haritada gösterir. Otomobil gövdesinin asfaltın dışına taşıp taşmadığı ve dönüşün ne kadar keskin olduğu güzergâh boyunca kontrol edilir.
+- Denemeler duraklatılabilir, adım adım ilerletilebilir veya art arda oynatılabilir.
+
+## v2.7.1
+
+- Levha direkleri orta refüje yerleştirilebilir. Mevcut direkler yol kenarı ile refüj arasında taşınabilir.
+- Dar refüjler için yerleşim seçeneği eklendi. Refüj açıklıklarına direk konması engellendi.
+
+## v2.7
+
+- **Asfalt Düzenle** ile yol kenarlarını yerel olarak genişletme, daraltma ve karşı kenara aynalama eklendi. Kavşak köşelerinin iki kolu ayrı ayarlanabilir, pah veya kavis seçilebilir.
+- Kaldırım yolun iki tarafı için ayrı ayarlanabilir ve düzenlenen asfalt sınırını izler.
+- **Asfalt ve ada** aracıyla serbest biçimli asfalt dolgular, çim veya beton adalar ve taralı alanlar çizilebilir.
+- Y ayrımlarında orta refüj ile kollar arasındaki boşluğu birleştirme ve U dönüşü ceplerinde refüj açıklığı oluşturma eklendi.
+- **Levha direği** ile aynı yol kenarı direğine birden fazla levha takılabilir.
+
+## v2.6.2
+
+- Ana yolun iki tek yönlü kola ayrıldığı veya iki kolun birleştiği yerlerde otomatik geçiş geometrisi eklendi. Aynı kotta toplam şerit sayısı korunduğunda asfalt kenarları, şerit çizgileri ve ayrım ucu birbirine uyarlanır.
+
+## v2.6.1
+
+- **Yolları birleştir** aracı eklendi. Aynı tür ve kottaki iki yol uç uca birleştirilebilir. Özellikler farklıysa ilk yolun ayarları uygulanmadan önce onay istenir.
+- Birleştirme sırasında yol üzerindeki nesnelerin ve hat güzergâhlarının konumları yeniden hesaplanır. İşlem geri alınabilir.
+
+## v2.6
+
+- Trafik levhaları için aranabilir katalog, ek plakalar ve yön ayarı eklendi. Yönlendirme tabelalarında altı adede kadar panonun metni, rengi ve oku ayrı seçilebilir.
+- Yola bağlı kasisler eklenebilir ve konumları sonradan değiştirilebilir.
+- Aynı kotta buluşan refüjler otomatik birleşir. **Refüj düzenle** ile açıklık oluşturma, taşıma, kapatma ve refüj genişliğini noktalara göre değiştirme eklendi.
+
+## v2.5
+
+- Otobüs ve metro hatları için ortak **Hatlar** paneli eklendi. Hat numarası, adı ve sefer aralığı düzenlenebilir.
+- Otobüs durakları yol kenarına veya cebe yerleştirilebilir. Sırayla seçilen duraklar arasındaki güzergâh yol bağlantıları ve tek yönler üzerinden hesaplanır.
+- Metro istasyonları hatlara bağlanabilir ve başka bir hatta taşınabilir. Yol birleşimlerinde asfalt ve kenar çizimlerinin örtüşmesi iyileştirildi.
+
+## v2.4
+
+- Yol kenarına park cebi ve toplu taşıma durak cebi çizme eklendi. İlk sürümde durak cebi **Minibüs cebi** adıyla sunuldu.
+- Ceplerin konumu, genişliği, uzunluğu ve iki uçtaki geçiş mesafeleri ayrı düzenlenebilir. Aynı kenardaki ceplerin çakışması önlenir.
+
+## v2.3
+
+- Aynı kotta uç uca bağlanan asfalt yollar arasında bir şerit fark varsa geniş yol otomatik olarak daralır. Daralmanın hangi kenardan yapılacağı bağlantı hizasına göre belirlenir.
+- Bağlantı enine taşınabilir. Otomatik geçişin uzunluğu değiştirilebilir, geçiş kaldırılıp yeniden eklenebilir.
+
+## v2.2
+
+- **Şerit daralt** aracıyla bir şeridin sona erdiği geçişler çizilebilir. Daralma iki kenara dağıtılabilir veya tek kenardan yapılabilir.
+- Geçiş uzunluğu tutamaçla ya da sayısal olarak ayarlanabilir. Daralan bölümde yol kenarları, şeritler ve refüj birlikte şekillenir.
+
+## v2.1
+
+- Şerit çizgilerini yol bazında gizleme ve yön oklarını otomatik ya da elle yerleştirme eklendi. Manuel oklar sürüklenebilir ve otomatik moda dönüldüğünde saklanır.
+- **Köşe yumuşat** ile asfalt yolların kesiştiği köşelere ayrı yarıçap verilebilir. Kavşak adasının çevre çizgisi yol bağlantılarında kesilir.
+
+## v2.0
+
+- Kent Atölyesi adıyla şerit tabanlı yol editörü, özellik paneli ve katman yönetimi sunuldu. Yol yönü, iki yöndeki şerit sayıları, şerit genişliği ve orta refüj ayarlanabilir.
+- Tarla yolu, dönüş cebi, yol bölme, bağımsız refüj, kavşak adası ve yeşil alan araçları eklendi. Aynı seviyedeki yol kesişimlerinde çizgiler kesilir.
+- Yaya geçidi, dur ve yol ver çizgileri, trafik levhası, yazı, metro hattı ve istasyonlar plana eklenebilir.
+- Ölçek belirleme, mesafe ölçme, önceki JSON projelerini açma, katmanlı SVG ve farklı çözünürlüklerde PNG dışa aktarma desteklenir.
+
+## İlk çalışmalar
+
+### Kent planı (`KentAtolyesi.html`)
+
+- Yol Atölyesi, görsel altlığı ve çizilmiş yol eksenlerini içeren düzenlenebilir bir kent planıyla açılır.
+- Yol ağı, belirsiz bağlantılar ve kıyı çizgileri ayrı ayrı gösterilebilir. **Aslını göster** ile çizim altlıkla karşılaştırılabilir.
+
+### Yol Atölyesi (`YolAtolyesi.html`)
+
+- İlk editörde görsel altlık veya boş plan üzerinde yollar, metro hatları, istasyonlar ve kavşak adaları çizilebilir.
+- Yol genişliği, viraj yumuşatma, kesikli orta çizgi, ızgara ve yola ya da raya tutunma seçenekleri bulunur.
+- Yakınlaştırma, kaydırma, geri alma, JSON proje kaydı ve SVG dışa aktarma desteklenir.
