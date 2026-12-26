@@ -179,7 +179,7 @@ function updateProp(key,val){
   const o=sel();if(o?.k==='stop')edit(()=>{if(+val)trackStation(o,o.p[0],+val);else o.track=0});return
  }
  if(key.startsWith('bay.')&&bayKind(tool)){
-  const name=key.slice(4);bayStyle[tool][name]=name==='paint'?!!val:+val;
+  const name=key.slice(4);bayStyle[tool][name]=name==='paint'||name==='continuous'?!!val:+val;
   inspector(true);preview();return
  }
  if(key==='taperLen'){taperChange('len',+val);return}

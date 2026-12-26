@@ -1,8 +1,15 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-68) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-681) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 6.8.1
+
+- Aynı kenarda uç uca gelen, türü ve genişliği aynı park ve durak cepleri yol bölünse de kesintisiz çizilir. Karşı kenardaki yan yol cebi bölmez. Cep tarafına bağlanan yolun ağzı açık kalır.
+- Cep ayarlarından komşu parçaya devam ettirilebilir veya otomatik birleşme kapatılabilir. Yol bölme aracı park ve durak ceplerinin içinden geçebilir.
+- Dar, çizgisiz ve iki yönlü iç yollarda araçlar tek geçiş alanını sırayla kullanır. Binalar, sığan ve bağlantısı olan iç yola erişebilir.
+- Araçlar aynı otopark girişindeki manevra tamamlanmadan içeri girmez. Kavşağın hemen yanındaki dolu girişler için araçlar kavşağa girmeden bekler. Çıkışta bekleyen araca yoğun trafikte katılma boşluğu bırakılır.
 
 ## v3.0 Beta 6.8
 

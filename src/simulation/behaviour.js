@@ -14,7 +14,7 @@ function trackZone(d,c){
 }
 function approachCurb(ps,sections,px){
  const tail=last(sections),g=tail.e.road,d=tail.e.d;
- if(!g||g.o.k!=='road'||ps.length<4)return;
+ if(!g||g.singleTrack||g.o.k!=='road'||ps.length<4)return;
  let start=tail.start;
  for(let k=sections.length-2;k>=0&&sections[k].e.road===g;k--)start=sections[k].start;
  const q=transitionProject(g,last(ps)),a=g.park;

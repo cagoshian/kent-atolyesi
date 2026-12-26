@@ -238,7 +238,8 @@ function regionNetwork(view,cfg){
  // Access points live on lane vertices. The facade is a walking link only,
  // never a shortcut between different lanes or opposite carriageways.
  const unreachable=[],houses=doc.items.filter(o=>o.k==='building'||o.k==='grass'&&o.fill==='building');
- const eligible=links.filter(l=>!l.change&&l.way.L*px>3.4&&l.i===count(l.g,l.d)-1);
+ const eligible=links.filter(l=>!l.change&&l.way.L*px>3.4&&l.i===count(l.g,l.d)-1&&
+  (!l.g.singleTrack||l.a.incoming.length||l.b.out.length));
  for(const l of eligible){
   const pts=l.pts,box=[Infinity,Infinity,-Infinity,-Infinity];
   l.access=[];
@@ -546,6 +547,7 @@ function regionalPermits(d){
   requests.sort((a,b)=>b.rank-a.rank||a.c.ready-b.c.ready||a.c.id-b.c.id);
   for(const {c,g} of requests){
    const end=c.r.gates[g.last];
+   if(lotApproachBlocked(d,c,end))continue;
    const street=c.r.streets?.find(t=>t.line>=g.line-.02&&t.line<=end.leave+2);
    if(street&&c.street!==street){const other=streetBlock(d,c.r,street,c);if(other){c.blockedBy=other.id;c.reason="Dar yol dolu";continue}}
    let blocked=null,pass=false;
@@ -568,6 +570,7 @@ function regionalPermits(d){
     if(c.lastDeny!==blocked.id){d.conflicts++;c.lastDeny=blocked.id}
    }else{
     d.stats.grants++;c.permit=true;c.granted=d.clock;
+    if(c.r.arrive?.port.lot&&shortLotApproach(c.r)===end)d.parking.used.set(c.r.arrive.port,c);
     for(let i=c.idx;i<=g.last;i++){
      const part=c.r.gates[i];group(part.e.move.j).active.push({c,g:part})
     }
@@ -634,7 +637,7 @@ function regionalMotion(d,c){
   const limit=gap-(closing?Math.min(c.gap,4.67):c.gap)-(t.bus?.9:0);
   if(limit<room){lead=t;room=Math.max(0,limit)}
  }
- if(c.waitAt!=null&&c.waitAt-s<room){room=Math.max(0,c.waitAt-s);lead=null;c.reason='Park boşluğunda yol ver';c.blockedBy=c.streetWait}
+ if(c.waitAt!=null&&c.waitAt-s<room){room=Math.max(0,c.waitAt-s);lead=null;c.reason=c.r.streets?.some(t=>t.g.singleTrack&&t.line===c.waitAt)?'Dar iç yol dolu':'Park boşluğunda yol ver';c.blockedBy=c.streetWait}
  room=parkingRoom(d,c,room);
  const slot=serviceRoom(d,c,room);
  if(slot<room){room=slot;lead=null;c.reason='Otobüs çıkışı'}
@@ -660,7 +663,7 @@ function regionalMotion(d,c){
 }
 function tickRegion(d){
  if(d.failed||!regionReady(d))return;
- launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);regionalPermits(d);managePassing(d);parkingAccess(d);planBusPasses(d);
+ launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);parkingAccess(d);regionalPermits(d);managePassing(d);planBusPasses(d);
  for(const c of d.cars)regionalMotion(d,c);
  preventContact(d);
  const active=[];d.clock++;
