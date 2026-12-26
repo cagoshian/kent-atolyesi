@@ -6,7 +6,7 @@ Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzl
 
 ## v3.0 Beta 6.8.3
 
-- Varsayılan olarak araç yolculuklarının %25'i varışta park yeri arar. Yürüme mesafesinde boş otopark yeri varsa otopark, yoksa park cebi veya yol kenarı park yeri kullanılır.
+- Varsayılan olarak araç yolculuklarının %25'i varışta park yeri arar. Yürüme mesafesinde boş otopark veya park cebi varsa ikisi aynı öncelikle değerlendirilir; ikisi de yoksa yol kenarı park yeri kullanılır.
 - Kalan %75 park yeri ayırmadan hedefte sağa yanaşır. Uygun park yeri bulamayan araçlar da aynı şekilde davranır; bu yüzden gerçekleşen park oranı %25'in altında kalabilir.
 - Oran `parkShare` trafik ayarında (0–100) tutulur.
 

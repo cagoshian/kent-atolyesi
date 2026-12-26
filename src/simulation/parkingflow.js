@@ -140,9 +140,9 @@ function parkingTrip(d,origin,base){
  const id=d.total+1,share=d.cfg.parkShare??25;
  const parks=Math.floor(id*share/100)>Math.floor((id-1)*share/100);
  let to=parks?nearbySpaces(d,target).filter(({a,meters})=>meters<=limit&&!a.hold&&!a.car):[];
- // Otopark önceliklidir; erişimde yoksa park cebi veya yol kenarı park yeri.
- const lotOnly=to.filter(({a})=>a.slot.port.kind==='lot');
- if(lotOnly.length)to=lotOnly;
+ // Otopark ve park cebi aynı önceliktedir; ikisi de erişimde yoksa yol kenarı park yeri.
+ const preferred=to.filter(({a})=>a.slot.port.kind==='lot'||a.slot.port.kind==='bay');
+ if(preferred.length)to=preferred;
  let best=null,secondary=null;
  for(const candidate of [...candidates,null]){
   const start=candidate?.a;

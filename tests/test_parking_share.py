@@ -16,6 +16,8 @@ run = """(share)=>{
  const parked=[...trips].filter(([,kind])=>kind);
  return {share:d.cfg.parkShare,trips:trips.size,parking:parked.length,
          lot:parked.filter(([,kind])=>kind==='lot').length,
+         bay:parked.filter(([,kind])=>kind==='bay').length,
+         curb:parked.filter(([,kind])=>kind==='curb').length,
          offQuota:parked.filter(([id])=>id%4).length};
 }"""
 
@@ -28,7 +30,7 @@ with browser_session(Path(__file__).stem) as h:
  default,none,full=results[None],results[0],results[100]
  assert default['share']==25 and default['offQuota']==0,default
  assert 0.2<=default['parking']/default['trips']<=0.25,default
- assert default['lot']>default['parking']/2,default
+ assert default['lot']+default['bay']>default['parking']/2,default
  assert none['parking']==0,none
  assert full['parking']>default['parking'],full
  assert not h.errors,h.errors
