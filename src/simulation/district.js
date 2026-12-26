@@ -230,7 +230,7 @@ function regionNetwork(view,cfg){
     e.merge=!e.continuous&&continuousJoint(j)&&peers.every(q=>q.b===e.b&&ordinaryJoin(q.move,q.control))
    }else if(!e.lights&&e.control==='priority'&&e.move.turn==='through'&&!e.hit.has(e)&&j.type==='tee'&&j.arms.length===3){
     const peers=[...e.hit].filter(q=>q.a!==e.a);
-    if(peers.length&&peers.every(q=>q.move.a.g.o.service&&!q.move.b.g.o.service&&(q.control==='stop'||q.control==='yield'))){
+    if(peers.length&&peers.every(q=>q.move.a.g.o.service&&!q.move.b.g.o.service&&!q.move.a.g.singleTrack&&(q.control==='stop'||q.control==='yield'))){
      e.continuous=true
     }
    }
