@@ -169,6 +169,54 @@ function weaveLimit(c,t,u,w){
  }
  return Math.max(0,h)
 }
+// Sample the full vehicle, not just the centreline. Geometry belongs to
+// the route, progress to the car. Never cache a reservation across ticks.
+function parkingSweep(r){
+ if(r.parkingSweep)return r.parkingSweep;
+ const n=Math.max(1,Math.ceil((r.L-r.parkIn)/.25)),poses=[];
+ for(let i=0;i<=n;i++){
+  const s=i===n?r.L:r.parkIn+(r.L-r.parkIn)*i/n;
+  poses.push({s,body:bodyAt(r,s)})
+ }
+ return r.parkingSweep=poses
+}
+// Order by physical position on the approach, even when the rear car
+// reaches its own turn-in point first. Use the road axis during the turn.
+function followsIntoParking(c,t){
+ const slot=t.r.arrive;
+ if(!slot||slot.port.lot||t.parkTicks||t.r.parkIn-t.s>10)return false;
+ const {g,d}=slot.port,a=c.body,b=t.body;
+ const own=c.r.arrive;
+ const same=own&&!own.port.lot&&own.port.g===g&&c.r.parkIn-c.s<10;
+ if(same){
+  if(own.port.d!==d)return false
+ }else if(c.section.e.road!==g||c.section.e.d!==d)return false;
+ // Use one common axis for both comparisons on a bend. Otherwise each
+ // car could see the other as ahead and both could claim priority.
+ const [u,v]=same?unit([slot.u[0]+own.u[0],slot.u[1]+own.u[1]]):slot.u;
+ const dx=b.x-a.x,dy=b.y-a.y;
+ return dx*u+dy*v>0&&Math.abs(dx*v-dy*u)<6
+}
+function parkingFollowLimit(c,t){
+ if(!followsIntoParking(c,t))return Infinity;
+ const r=c.r,entry=r.parkIn-c.s;
+ if(entry>=10&&t.s<t.r.parkIn)return Infinity;
+ const other=parkingSweep(t.r);
+ const hit=p=>other.some(q=>q.s>=t.s-.25&&overlaps(p,q.body,.22));
+ // Two nearby parking arcs can intersect despite disjoint final slots.
+ // Hold at the start of the curve until the front car clears that part.
+ if(entry<10&&r.arrive&&!r.arrive.port.lot&&
+    parkingSweep(r).some(q=>q.s>=c.s&&hit(q.body)))return Math.max(0,entry);
+ // Through traffic can pass as soon as its path clears the rear overhang.
+ if(t.s<t.r.parkIn||entry<=0)return Infinity;
+ if(Math.hypot(t.body.x-c.body.x,t.body.y-c.body.y)>16)return Infinity;
+ const end=Math.min(c.s+8,r.L,r.parkIn);
+ for(let s=c.s;s<end;){
+  s=Math.min(end,s+.35);
+  if(hit(bodyAt(r,s)))return Math.max(0,s-c.s-.65)
+ }
+ return Infinity
+}
 // Protect street-side parking curves from opposing traffic. The yielding
 // vehicle stops outside the swept turn, not alongside its widest point.
 function kerbLimit(c,t){
@@ -214,11 +262,12 @@ function waitCycles(d){
  for(const c of stopped.values())if(!mark.has(c))visit(c);
  return groups
 }
+function parkedBody(d,slot){
+ const {p,u,port}=slot;
+ return {x:p[0]*d.px,y:p[1]*d.px,u:u[0],v:u[1],level:port.g.o.level}
+}
 function atRest(d,p){
- for(const a of d.parking.spaces)if(a.car){
-  const {p:q,u,port}=a.slot;
-  if(overlaps(p,{x:q[0]*d.px,y:q[1]*d.px,u:u[0],v:u[1],level:port.g.o.level},.09))return false
- }
+ for(const a of d.parking.spaces)if(a.car&&overlaps(p,parkedBody(d,a.slot),.09))return false;
  return true
 }
 // Escape on the right shoulder only if the entire detour and rejoin fit.
@@ -279,13 +328,14 @@ function redirect(d,c){
  d.stats.reroutes++;return true
 }
 // Test the previously travelled path backwards. Followers move first.
-// Never cross a released gate, reverse through a parking slot or move
-// another car just because a timer expired.
+// Never cross a released gate or reverse through a lot. A kerb arrival
+// can retrace its own curve only while it still holds the space.
 function backPlan(d,c,distance,plan=new Map()){
  const target=c.s-distance,r=c.r;
  const floor=Math.max(r.parkOut||0,(r.gates[c.idx-1]?.leave??-3)+2.6,c.street?.line??0);
  if(c.bus||c.parkTicks||c.v>.1||c.retreat||plan.has(c)||plan.size>=5||target<floor||
-   r.pass||c.s>=r.parkIn||c.reason==='Kırmızı ışık')return false;
+   r.pass||c.reason==='Kırmızı ışık')return false;
+ if(c.s>=r.parkIn&&(r.arrive.port.lot||d.parking.spaces[r.arrive.id].hold!==c.id))return false;
  plan.set(c,target);
  for(let s=c.s;s>target;){
   s=Math.max(target,s-.2);
@@ -307,6 +357,8 @@ function releaseQueue(d,group){
  for(const c of group){
   const winner=group.find(t=>t.blockedBy===c.id);
   if(!winner||winner.reason!=='Güvenlik aralığı'&&winner.reason!=='Çıkış dolu'||c.reverseAfter>d.clock)continue;
+  // Back the follower away, never push the leader into a closing gap.
+  if(c.s>=c.r.parkIn&&followsIntoParking(winner,c))continue;
   for(const gap of [1.2,2.5,4,5.7,8]){
    const plan=new Map();
    if(!backPlan(d,c,gap,plan))continue;
@@ -337,9 +389,13 @@ function backing(d,c){
  if(d.clock>=p.until||p.end&&d.clock>=p.end){c.retreat=null;return false}
  let s=c.s;
  if(!p.next?.retreat||p.next.retreat.end)s=Math.max(p.target,c.s-.115);
+ // A space can become occupied while the queue is making room.
+ // Recheck the actual step rather than relying on the original plan.
+ let body=s<c.s?bodyAt(c.r,s):c.body;
+ if(s<c.s&&!atRest(d,body)){s=c.s;body=c.body}
  if(s<=p.target+.001)p.end??=d.clock+38;
  c.nextS=s;c.nextV=s<c.s?(c.s-s)*10:0;
- c.nextBody=bodyAt(c.r,s);c.blockedBy=0;c.reason=s<c.s?'Geri çekiliyor':'Geçiş alanı açıyor';
+ c.nextBody=body;c.blockedBy=0;c.reason=s<c.s?'Geri çekiliyor':'Geçiş alanı açıyor';
  return true
 }
 function resolveGridlock(d){

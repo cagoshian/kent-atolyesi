@@ -409,7 +409,7 @@ function parkingRoom(d,c,room){
   if(t.lot&&d.parking.used.get(t)!==c&&s<r.parkIn){
    const gap=Math.max(0,r.parkIn-s-3.2);
    if(gap<room){c.reason='Otopark girişi';room=gap}
-  }else if(s>=r.parkIn)c.reason='Park ediyor'
+  }else if(s>=r.parkIn&&!c.blockedBy)c.reason='Park ediyor'
  }
  return room
 }

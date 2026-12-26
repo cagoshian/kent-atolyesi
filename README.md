@@ -2,7 +2,7 @@
 
 Geometrik şehir ve yol tasarımı, toplu taşıma planlama ve trafik simülasyonu. Roblox'taki Ada kenti için başlayan bağımsız tarayıcı uygulaması.
 
-**Başlangıç sürümü:** v3.0 Beta 6.5. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
+**Güncel sürüm** v3.0 Beta 6.6. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
 
 ## Başlangıç
 
@@ -21,7 +21,7 @@ npm run check
 ```
 
 - `dist/index.html` — tek dosyalık çalışan uygulama.
-- `dist/KentAtolyesi-v3.0-Beta-6.5.html` — dağıtılabilir sürüm dosyası.
+- `dist/KentAtolyesi-v3.0-Beta-6.6.html` — dağıtılabilir sürüm dosyası.
 - `dist/app.js` — sözdizimi denetimi ve hata ayıklama için birleştirilmiş JavaScript.
 
 `dist/` yeniden üretilebilir ve Git tarafından izlenmez. Geliştirmeleri `src/` altında yap.
@@ -62,6 +62,7 @@ Windows'ta sanal ortamı PowerShell ile `.venv\Scripts\Activate.ps1` komutuyla e
 npm test
 npm test -- oblique
 npm test -- traffic_lights
+npm test -- parking_deadlock
 ```
 
 İsteğe bağlı `CHROMIUM_PATH` ile mevcut Chromium çalıştırılabilir dosyasını, `PYTHON` ile Python yorumlayıcısını seçebilirsin. Testler uygulamanın gerçek derlenmiş HTML dosyasını çevrimdışı bir tarayıcıda açar. Ekran görüntüleri `test-results/` altında oluşur.

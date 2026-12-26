@@ -433,6 +433,16 @@ function preventContact(f){
   }
   return true
  };
+ // A car finishing this tick will adopt its slot's exact heading and
+ // parked clearance. Check both possible retreat poses before committing.
+ for(const c of f.cars)if(c.retreat){
+  for(const t of c.near||f.cars){
+   if(t===c||!t.r.arrive||t.nextS<t.r.L-1e-6)continue;
+   const parked=parkedBody(f,t.r.arrive);
+   if(overlaps(c.body,parked,.09))freeze(t,c);
+   else if(overlaps(c.nextBody,parked,.09))freeze(c,t)
+  }
+ }
  for(let i=0;i<f.cars.length;i++)f.cars[i].order=i;
  for(let pass=0;pass<=f.cars.length;pass++){
   let repeat=false;
