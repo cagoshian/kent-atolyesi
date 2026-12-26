@@ -6,7 +6,6 @@ Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzl
 
 ## v3.0 Beta 6.9
 
-- **Çakışma noktası öncesi durma çizgisi (`e.advance`):** Geniş/kavisli kavşak kollarında (ör. `54` numaralı kavşak `523 → 527`), araçlar ayrım noktasında beklemek yerine diğer kollarla ilk gövde çakışmasının (`overlaps(..., 0.25)`) hemen önüne kadar ilerleyip orada bekler.
 - **`stopBack` sıkılaştırması:** Geriye çekme payı `.12 m` çakışma / `.35 m` tampon ve en fazla `lenCar * 1.15` (`~4.89 m`) ile sınırlandı.
 
 ## v3.0 Beta 6.8.4
