@@ -602,7 +602,7 @@ function regionalMotion(d,c){
    if(safe<room){room=safe;lead=t;c.blockedBy=t.id;c.reason='Şerit değişim sırası'}
   }
   if(t.r.arrive){
-   const safe=kerbLimit(c,t);
+   const safe=Math.min(kerbLimit(c,t),parkingFollowLimit(c,t));
    if(safe<room){room=safe;lead=null;c.blockedBy=t.id;c.reason='Park manevrasına yol ver'}
   }
   if(u.e.b===w.e.b&&u.e!==w.e&&(u.e.change||w.e.change)&&u.e.road===w.e.road){
