@@ -358,7 +358,6 @@ function canPullOut(d,r){
 function lotEntryConflict(r,front){
  const other=front.r;
  if(r.arrive.port.lot!==other.arrive.port.lot)return false;
- if(other.arrive.port.lot.doors.length===1)return true;
  if(front.s<other.parkIn+spacing)return aisleOverlap(r.arrive,other.arrive,r.px);
  const limits=r.lotClearance??=new WeakMap();
  if(!limits.has(other)){
@@ -386,8 +385,9 @@ function parkingAccess(d){
    r.mergePose??=bodyAt(r,r.parkOut);d.parking.merging.push(c)
   }
   if(r.leave?.port.lot&&c.s<r.parkOut+1)locks.set(r.leave.port,c);
-  // Multi-door lots arbitrate active parking paths separately below.
-  if(!nearLotEntry(c)||c.s>=r.parkIn&&r.arrive.port.lot.doors.length>1)continue;
+  // All lots arbitrate active parking paths separately below so multiple
+  // vehicles can circulate and park concurrently when paths clear.
+  if(!nearLotEntry(c)||c.s>=r.parkIn)continue;
   const t=r.arrive.port,owner=locks.get(t);
   if(!owner||owner.r.leave?.port!==t&&owner.r.parkIn-owner.s>r.parkIn-c.s)locks.set(t,c)
  }
@@ -397,7 +397,7 @@ function parkingAccess(d){
   if(inLotExit(c,d.px))active.push({path:c.r.leave,c});
   if(c.r.arrive?.port.lot&&c.s>=c.r.parkIn)active.push({path:c.r.arrive,c,inside:true})
  }
- const requests=[...locks.entries()].filter(([t,c])=>t.lot.doors.length>1&&c.r.arrive?.port===t&&c.s<c.r.parkIn);
+ const requests=[...locks.entries()].filter(([t,c])=>c.r.arrive?.port===t&&c.s<c.r.parkIn);
  requests.sort((a,b)=>a[1].r.parkIn-a[1].s-(b[1].r.parkIn-b[1].s)||a[1].id-b[1].id);
  for(const [t,c] of requests){
   const other=active.find(q=>q.inside?lotEntryConflict(c.r,q.c):q.path.port!==t&&aisleOverlap(c.r.arrive,q.path,d.px));
@@ -415,7 +415,7 @@ function lotApproachBlocked(d,c,end){
  let other=d.parking.blocked.get(t);
  if(!owner&&!other&&c.s<c.r.parkIn-18){
   // A different door can still be using this aisle.
-  if(t.lot.doors.length>1)other=d.cars.find(q=>q!==c&&(
+  other=d.cars.find(q=>q!==c&&(
    inLotExit(q,d.px)&&aisleOverlap(c.r.arrive,q.r.leave,d.px)||
    nearLotEntry(q)&&lotEntryConflict(c.r,q)));
   if(!other)return false

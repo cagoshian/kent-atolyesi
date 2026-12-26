@@ -15,24 +15,25 @@ with browser_session(Path(__file__).stem) as h:
       const cfg=sim.regionSettings({seed:42,rate:1500,automatic:false,walkPark:38,parkShare:100});
       const d=sim.newDistrict([],cfg);
       const active=new Set(),out=new Set();
-      let duplicate=0,waits=0;
+      let peak=0,waits=0;
       for(let i=0;i<24000;i++){
         if(i===3000)d.arrivals=false;
         sim.tickRegion(d);
-        const used=new Set();
+        const inside=new Map();
         for(const c of d.cars){
           const t=c.r.arrive?.port;
           if(t?.lot&&c.s>=c.r.parkIn){
-            if(used.has(t))duplicate++;
-            used.add(t);active.add(c.id)
+            inside.set(t,(inside.get(t)||0)+1);
+            if(inside.get(t)>peak)peak=inside.get(t);
+            active.add(c.id)
           }
           if(c.r.leave?.port.lot)out.add(c.id);
           if(c.reason==='Otopark girişi'&&!c.permit&&c.r.gates[c.idx])waits++;
         }
         if(!d.arrivals&&!d.queued&&!d.cars.length)break
       }
-      return [active.size,out.size,waits,duplicate,d.failed,d.violations,d.done,d.total,d.queued,d.cars.length]
+      return [active.size,out.size,peak,waits,d.failed,d.violations,d.done,d.total,d.queued,d.cars.length]
     }""")
     print(result)
-    assert min(result[:3])>0 and result[3:6]==[0,'',0]
+    assert result[0]>0 and result[1]>0 and result[2]>1 and result[4:6]==['',0]
     assert result[6]==result[7] and not h.errors

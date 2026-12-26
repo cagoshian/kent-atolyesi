@@ -228,6 +228,11 @@ function regionNetwork(view,cfg){
     const peers=[...e.hit];
     e.continuous=peers.every(q=>q.a===e.a);
     e.merge=!e.continuous&&continuousJoint(j)&&peers.every(q=>q.b===e.b&&ordinaryJoin(q.move,q.control))
+   }else if(!e.lights&&e.control==='priority'&&e.move.turn==='through'&&!e.hit.has(e)&&j.type==='tee'&&j.arms.length===3){
+    const peers=[...e.hit].filter(q=>q.a!==e.a);
+    if(peers.length&&peers.every(q=>q.move.a.g.o.service&&!q.move.b.g.o.service&&(q.control==='stop'||q.control==='yield'))){
+     e.continuous=true
+    }
    }
    if(!e.continuous)e.cost+=e.control==='stop'?2.5:e.control==='yield'?.8:.3
   }
@@ -536,7 +541,8 @@ function regionalPermits(d){
   for(let i=c.idx-1;i>=0;i--){
    const prev=c.r.gates[i];
    if(c.s>=prev.leave+46)break;
-   if(c.s<prev.leave+prev.e.release+(c.bus?.9:0))group(prev.e.move.j).active.push({c,g:prev})
+   const keep=prev.e.move.a.g.o.service&&!prev.e.move.b.g.o.service?Math.min(prev.e.release,.5):prev.e.release+(c.bus?.9:0);
+   if(c.s<prev.leave+keep)group(prev.e.move.j).active.push({c,g:prev})
   }
   if(!g)continue;
   const list=group(g.e.move.j);
@@ -587,8 +593,15 @@ function regionalPermits(d){
      if(d.fast&&!part.e.merge&&!part.e.move.j.tap&&regionalGap(d,c,part,t.c,t.g)){pass=true;continue}
      blocked=t.c;break
     }
+    if(!blocked&&part.e.move.a.g.o.service&&!part.e.move.b.g.o.service){
+     for(const q of part.e.hit){
+      if(!q.continuous||q.a===part.e.a)continue;
+      const other=d.cars.find(t=>t!==c&&t.section?.e===q&&t.s<t.section.end+2||t!==c&&t.r.sections.some(sec=>sec.e===q&&t.s>=sec.start-Math.max(18,t.v*3.2)&&t.s<sec.end+2));
+      if(other){blocked=other;break}
+     }
+    }
    }
-   if(!blocked&&!end.e.merge){
+   if(!blocked&&!end.e.merge&&!(end.control==='priority'&&end.e.move.turn==='through'&&end.e.move.j.arms.length<=3&&!end.e.lights)){
     blocked=regionalExit(d,c,end,group(end.e.move.j).active);
     if(blocked)c.reason='Çıkış dolu'
    }
