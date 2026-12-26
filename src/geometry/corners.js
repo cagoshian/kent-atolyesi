@@ -34,28 +34,51 @@ function getCorners(){
    let remaining=Math.min(sa>0?a.L-s:s,sb>0?b.L-t:t);
    if(remaining<.1||angle<.32||angle>2.98)continue;
    if(sameFork(a,s,b,t)||mouthCovers(a,da,b,db,q))continue;
-   // Older projects may already have a hand-shaped fillet spanning two
-   // roads inside the ring. Keep that specific curve until it is removed.
-   const covered=!a.o.level&&visible.find(o=>o.k==='circle'&&dist(q,o.p[0])<(ringWays.get(o.id)?.outer??o.w/2)+1e-5);
-   if(covered&&(!covered.ring||!doc.corners.some(m=>m.a===a.o.id&&m.b===b.o.id&&m.da===da&&m.db===db)))continue;
    if(candidates.some(c=>c.a===a&&c.b===b&&dist(c.q,q)<.05))continue;
-   if(asphalt.some(g=>g!==a&&g!==b&&g.o.level===a.o.level&&g.xmin-pad<q[0]&&g.xmax+pad>q[0]&&g.ymin-pad<q[1]&&g.ymax+pad>q[1]&&inside(along(q,bis,Math.min(a.o.lw,b.o.lw)*.025),g.outsideHull)))continue;
    const key={a:a.o.id,b:b.o.id,da,db,u:clamp(s/a.L,0,1),v:clamp(t/b.L,0,1)};
    const limit=Math.min(2000,remaining*.96*Math.tan(angle/2),Math.max(width(a.o),width(b.o))*6);
    const armA=cornerArm(a,e,sa,da,q),armB=cornerArm(b,f,sb,db,q);
-   candidates.push({a,b,A,B,bis,angle,key,q,limit,armA,armB,record:null,covered})
+   candidates.push({a,b,A,B,bis,angle,key,q,limit,armA,armB,record:null})
   }
  }
  addRingCorners(candidates,asphalt);
  for(let rec of doc.corners){
   let c=matchCorner(rec,candidates,true);if(c)c.record=rec
  }
- const legacy=candidates.filter(c=>c.covered&&c.record);
- return candidates.filter(c=>{
-  if(c.covered)return !!c.record;
-  if(!c.b.ring||c.record||!legacy.length)return true;
-  return !legacy.some(old=>old.covered.id===c.key.b&&dist(old.q,c.q)<c.b.ring.R&&
-    (old.a===c.a&&old.key.da===c.key.da||old.b===c.a&&old.key.db===c.key.da))
+ return candidates
+}
+// Stored edits identify a particular edge pair. They cannot override the
+// boundary of a third surface. Keep occluded records in the document so
+// removing that surface restores the original edit without reassigning it.
+function exposedCorners(list){
+ if(!list.length)return list;
+ const circles=visible.filter(o=>o.k==='circle');
+ const patches=visible.filter(o=>o.k==='apron'&&o.kind==='asphalt');
+ const ctx=patches.length?document.createElement('canvas').getContext('2d'):null,paths=new Map();
+ const hulls=new Map();
+ const streets=roads.filter(g=>g.o.k==='road');
+ function covered(g,p){
+  const pad=width(g.o)+(g.edgePad||0)+g.o.lw*2;
+  if(g.xmin-pad>p[0]||g.xmax+pad<p[0]||g.ymin-pad>p[1]||g.ymax+pad<p[1])return false;
+  if(!hulls.has(g)){
+   const f=pathFrames(g),side=d=>mouthTrace(g,d,f,offList(f,s=>outer(g,d,s)),'body');
+   hulls.set(g,!g.mouths&&g.outsideHull||side(-1).concat(mouthBridge(g,1),side(1).reverse(),mouthBridge(g,0)))
+  }
+  return inside(p,hulls.get(g))
+ }
+ return list.filter(c=>{
+  const {q,a,b,bis}=c,level=a.o.level;
+  if(!level&&circles.some(o=>o.id!==b.o.id&&dist(q,o.p[0])<(ringWays.get(o.id)?.outer??o.w/2)+1e-5))return false;
+  const p=along(q,bis,Math.min(a.o.lw,b.o.lw)*.02);
+  if(streets.some(g=>g!==a&&g!==b&&g.o.level===level&&covered(g,p)))return false;
+  for(const o of patches){
+   if(o.level!==level)continue;
+   // A patch attached to this very handle follows it during editing.
+   if(o.ties?.some(t=>t?.id===c.key.a&&t.peer===c.key.b&&t.side===c.key.da&&t.peerSide===c.key.db&&Math.abs(t.at-c.key.u)<1e-6))continue;
+   if(!paths.has(o))paths.set(o,new Path2D(apronJoinPath(o)));
+   if(ctx.isPointInPath(paths.get(o),p[0],p[1]))return false
+  }
+  return true
  })
 }
 function matchCorner(k,list=cornerSet,empty=false){

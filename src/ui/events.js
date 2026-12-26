@@ -81,6 +81,10 @@ function snapPoint(p,e,k,except=0,vertex=-1){
  }
  let m=9/z;
  let n=k==='road'||k==='dirt'?null:nearest(p,test,m,except);
+ if(k==='median'){
+  const guide=medianSnap(p,except);
+  if(guide&&(!n||guide.err<n.dist*z)){laneGuide=guide;snapped=true;return guide.p.slice()}
+ }
  if(n){u=n.p;snapped=true;let g=n.g;
   for(let end of [g.samples[0],g.samples.at(-1)])if(dist(p,end)<m*.74)u=end.slice()
  }
@@ -276,7 +280,7 @@ function preview(){
   h+=pts.map(p=>dotHandle(p,false)).join('');
   if(cursor&&!pickedMeasure){
    if(k==='road'&&taperGuide&&dist(cursor,taperGuide.q)<.0001){h+=guideDrawing(taperGuide);msg=taperGuide.text}
-   else if((k==='road'||k==='dirt')&&laneGuide&&snapped){
+   else if((k==='road'||k==='dirt'||k==='median'&&laneGuide?.kind==='medianGap')&&laneGuide&&snapped){
     h+=laneMarkers(laneGuide);msg=laneGuide.text+' · '+(pts.length?'Enter ile bitir':'Alt ile serbest çiz')
    }else if(k==='apron'&&apronGuide&&snapped){
     h+=dotHandle(cursor,true,'#eb8011',5.6);msg=apronGuide.text+' · Bağlı köşe'

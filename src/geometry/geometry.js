@@ -114,7 +114,7 @@ function rebuild(){
  if(!canSee('ways')){roads=[];taperSet=[];junctions=[]}
  prepareMouths();
  cornerSet=(doc.corners.length||tool==='corner'||tool==='shapeEdit'||tool==='apron'||doc.items.some(t=>t.k==='apron'&&t.ties?.some(m=>m?.peer)))?getCorners():mouths.flatMap(m=>m.faces.map(f=>f.c));
- resolveMouths();followAprons()
+ resolveMouths();followAprons();cornerSet=exposedCorners(cornerSet)
 }
 function nearest(p,test,maxD=Infinity,exclude=0){
  let best=null;

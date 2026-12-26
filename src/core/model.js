@@ -106,7 +106,7 @@ function parseDoc(j){
  }
  for(let k of ['grid','snap','labels','showArrows','showLaneLines'])if(typeof j[k]==='boolean')d[k]=j[k];
  for(let k in d.layers)for(let p of ['vis','lock'])if(typeof j.layers?.[k]?.[p]==='boolean')d.layers[k][p]=j.layers[k][p];
- if(j.network===1)d.network=1;
+ if(j.network===1){d.network=1;separateDualPins(d.items)}
  d.stationLinks=j.stationLinks===true;readServiceIds(d,j);readFixtures(d,j);readIslands(d,j);readRoadTest(d,j.simulation);
  return d
 }
