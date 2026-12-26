@@ -430,6 +430,13 @@ function splitRoad(p,plan=null,snap=true){
   }
   for(let t of o.pockets){
    let {begin,end}=pocketSpan(g,t);
+   if(isBay(t)&&!plan&&begin<s-.001&&end>s+.001){
+    const left=s-begin,right=end-s;
+    const count=t.count?clamp(Math.round(t.count*left/(left+right)),1,Math.max(1,t.count-1)):0;
+    l.pockets.push({...t,at:1-left/(2*s),len:left,count});
+    r.pockets.push({...t,at:right/(2*(g.L-s)),len:right,count:t.count?Math.max(1,t.count-count):0});
+    continue
+   }
    if((begin-s)*(end-s)<-.001){toast('Bir cebin içinden bölemezsin. Cebin dışında bir nokta seç.');return}
    const anchor=isBay(t)?baySpan(g,t).mid:end;
    if(Math.max(begin,end)<=s+.001)l.pockets.push({...t,at:clamp(anchor/s,0,1)});

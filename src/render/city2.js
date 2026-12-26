@@ -90,6 +90,10 @@ function setupParking(){
  for(const g of roads){
   const o=g.o;
   g.park=null;
+  // A narrow, unmarked two-way access has one usable vehicle track.
+  const span=width(o)*px;
+  g.singleTrack=o.k==='road'&&o.service&&!o.dir&&o.f===1&&o.b===1&&o.mark==='none'&&
+   !separate(o)&&(!o.curbPark||o.curbPark==='none')&&span>=2.03&&span<4.08;
   if(!o.curbPark||o.curbPark==='none'||o.k!=='road')continue;
   const left=['left','both'].includes(o.curbPark),right=['right','both'].includes(o.curbPark);
   const w=width(o)*px,clear=w-(left+right)*2;

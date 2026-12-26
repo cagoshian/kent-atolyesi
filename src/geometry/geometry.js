@@ -110,7 +110,7 @@ function rebuild(){
  prepareRingWays();geoms.clear();visible=doc.items.filter(o=>canSee(layerFor[o.k]));
  for(let o of doc.items)if(!pointTool(o.k)&&o.k!=='bus'){let g=shape(o);geoms.set(o.id,g);initRoad(g)}
  roads=doc.items.filter(roadLike).map(o=>geoms.get(o.id)).sort((a,b)=>a.o.level-b.o.level);
- prepareTapers();roadIntersections(roads);prepareForkArt();prepareIslands();connectSplitters();syncOldStations();rebuildTransit();rebuildStreet();indexRoadSigns();prepareLots();setupParking();prepareShortLinks();
+ prepareTapers();roadIntersections(roads);prepareBayJoins();prepareForkArt();prepareIslands();connectSplitters();syncOldStations();rebuildTransit();rebuildStreet();indexRoadSigns();prepareLots();setupParking();prepareShortLinks();
  if(!canSee('ways')){roads=[];taperSet=[];junctions=[]}
  prepareMouths();
  cornerSet=(doc.corners.length||tool==='corner'||tool==='shapeEdit'||tool==='apron'||doc.items.some(t=>t.k==='apron'&&t.ties?.some(m=>m?.peer)))?getCorners():mouths.flatMap(m=>m.faces.map(f=>f.c));

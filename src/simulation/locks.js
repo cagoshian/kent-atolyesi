@@ -4,7 +4,7 @@ function streetPlan(r){
  const parts=[];
  for(const {e,start,end} of r.sections){
   const g=e.road||(e.parking&&(start===0?r.leave:r.arrive)?.port.g);
-  if(!g?.park?.pocket)continue;
+  if(!g?.park?.pocket&&!g?.singleTrack)continue;
   const dir=e.d||(start===0?r.leave:r.arrive).port.d;
   const a=transitionProject(g,posAt(r.way,start/r.px)).s,b=transitionProject(g,posAt(r.way,end/r.px)).s;
   const p=last(parts);
@@ -13,6 +13,14 @@ function streetPlan(r){
  }
  r.streets=[];
  for(const {g,dir,a,b,start,end} of parts){
+  if(g.singleTrack){
+   // Take the track before entering its junction. Both directions
+   // share the same key, including departures at a building.
+   const gate=r.gates.find(h=>Math.abs(h.leave-start)<.01);
+   const line=gate?gate.line:Math.max(0,start-3);
+   r.streets.push({g,keys:[g],dir,line,exit:Math.min(r.L,end+2.4),rank:1});
+   continue
+  }
   const rows=parkingRows(g),px=r.px;
   const post=posted(g,dir),rank=post.some(f=>f.type==='giveWay')?-2:post.some(f=>f.type==='passFirst')?2:(dir>0?g.park.right:g.park.left)?0:1;
   for(const row of dir>0?rows:rows.slice().reverse()){
@@ -105,7 +113,7 @@ function streetTraffic(d){
   if(q){
    c.waitAt=t.line;c.streetWait=q.id;
    const h=c.r.gates[c.idx];
-   if(h&&t.line===h.line&&c.s<=h.line+.01){c.permit=false;c.granted=0;c.blockedBy=q.id;c.reason='Park boşluğunda yol ver'}
+   if(h&&t.line===h.line&&c.s<=h.line+.01){c.permit=false;c.granted=0;c.blockedBy=q.id;c.reason=t.g.singleTrack?'Dar iç yol dolu':'Park boşluğunda yol ver'}
   }
   else{c.street=t;c.since=null}
  }

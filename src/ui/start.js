@@ -79,6 +79,7 @@ function act(a,b){
   case 'unround':applyCorner(matchCorner(cornerPick),true);break;
   case 'addParking':setTool('parking',selected);break;
   case 'addMinibus':setTool('minibus',selected);break;
+  case 'bayExtend':extendBay(+k);break;
   case 'bayRepeat':{
    const t=sel()?.pockets?.[pocketIndex];
    if(isBay(t)){

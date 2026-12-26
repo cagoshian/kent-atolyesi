@@ -56,6 +56,17 @@ function compileBuses(net,stops){
   // intersection identity and the trajectories used by other services.
   for(const c of calls)if(c.bay){
    const span=baySpan(c.g,c.bay);
+   // The kerb can continue through a junction. A bus still has to
+   // ease onto the selected movement before leaving this road link.
+   if(span.openA){
+    span.begin=Math.min(c.l.startS,c.l.endS);
+    span.full=Math.min(c.spot,span.begin+Math.max(span.tap,4/px))
+   }
+   if(span.openB){
+    span.end=Math.max(c.l.startS,c.l.endS);
+    span.exit=Math.max(c.spot,span.end-Math.max(span.tap,4/px))
+   }
+   c.dockSpan=span;
    const shift=k=>{
     const e=local[k];
     if(!e||e.road!==c.g||e.d!==c.d||!e.link)return false;
@@ -80,8 +91,8 @@ function compileBuses(net,stops){
    c.s=c.after?r.sections[c.after-1].end:0;
    if(!c.bay||i===calls.length-1)continue;
    // Locate the actual taper on the kerb lane, including long bays and reverse travel.
-   const span=baySpan(c.g,c.bay),sign=c.d;
-   const end=sign===1?span.end:span.begin,merge=end-sign*span.tap*.72;
+   const span=c.dockSpan,sign=c.d;
+   const end=sign===1?span.end:span.begin,merge=end-sign*(sign===1?span.end-span.exit:span.full-span.begin)*.72;
    const lane=u=>at(c.g,u,laneMid(c.g,sign,c.l.i,u));
    const p=lane(merge),v=vec(lane(clamp(merge-sign*.18/px,0,c.g.L)),lane(clamp(merge+sign*.18/px,0,c.g.L)));
    const until=Math.min(r.L,c.s+span.len*px+8);
