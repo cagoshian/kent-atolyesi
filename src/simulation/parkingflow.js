@@ -123,7 +123,9 @@ function parkingTrip(d,origin,base){
  const candidates=[],seen=new Set(),wait=new Map();
  for(const c of d.cars){
   const r=c.r;
-  if(r.arrive?.port.lot&&r.parkIn-c.s<25)wait.set(r.arrive.port,(wait.get(r.arrive.port)||0)+1)
+  const t=r.arrive?.port;
+  if(t?.lot&&(r.parkIn-c.s<25||t.lot.doors.length>1))
+   wait.set(t,(wait.get(t)||0)+(r.parkIn-c.s<25?1:.5))
  }
  for(const {a} of from){
   const paths=(a.slot.paths||[{port:a.slot.port,meters:0}]).filter(k=>k.port.exit.entries.length&&!seen.has(k.port));
@@ -299,7 +301,8 @@ function inLotExit(c,px){
 // Reserve a short approach from the last stop line, even when a
 // large junction puts that line more than 18 metres from the door.
 function shortLotApproach(r){
- if(r.arrive.port.door.terminal)return null;
+ // A short terminal spur does not have room to queue either.
+ if(r.arrive.port.door.terminal&&r.arrive.port.lot.doors.length===1)return null;
  const end=last(r.gates);
  return end&&r.parkIn-end.leave<spacing+3.2?end:null
 }
@@ -342,6 +345,27 @@ function canPullOut(d,r){
  }
  return true
 }
+// Two entries can share a gate once the first rear bumper has cleared
+// the last common part of the paths. Cache distance, never occupancy.
+function lotEntryConflict(r,front){
+ const other=front.r;
+ if(r.arrive.port.lot!==other.arrive.port.lot)return false;
+ if(other.arrive.port.lot.doors.length===1)return true;
+ if(front.s<other.parkIn+spacing)return aisleOverlap(r.arrive,other.arrive,r.px);
+ const limits=r.lotClearance??=new WeakMap();
+ if(!limits.has(other)){
+  let lastHit=-Infinity;
+  const approach=parkingSweep(r),ahead=parkingSweep(other);
+  for(let i=ahead.length-1;i>=0;i--){
+   const q=ahead[i];
+   if(approach.some(p=>overlaps(q.body,p.body,.55))){
+    lastHit=q.s+.5;break
+   }
+  }
+  limits.set(other,lastHit)
+ }
+ return front.s<=limits.get(other)
+}
 function parkingAccess(d){
  const locks=d.parking.used;locks.clear();
  d.parking.merging=[];
@@ -354,22 +378,23 @@ function parkingAccess(d){
    r.mergePose??=bodyAt(r,r.parkOut);d.parking.merging.push(c)
   }
   if(r.leave?.port.lot&&c.s<r.parkOut+1)locks.set(r.leave.port,c);
-  // Keep the entry until the car is parked. With a deep or curved
-  // aisle the next car can catch the tail well beyond the first 9 m.
-  if(!nearLotEntry(c))continue;
+  // Multi-door lots arbitrate active parking paths separately below.
+  if(!nearLotEntry(c)||c.s>=r.parkIn&&r.arrive.port.lot.doors.length>1)continue;
   const t=r.arrive.port,owner=locks.get(t);
   if(!owner||owner.r.leave?.port!==t&&owner.r.parkIn-owner.s>r.parkIn-c.s)locks.set(t,c)
  }
- const active=[];
+ const active=[],blocked=d.parking.blocked??=new Map();
+ blocked.clear();
  for(const c of d.cars){
-  if(inLotExit(c,d.px))active.push(c.r.leave);
-  if(c.r.arrive?.port.lot&&c.s>=c.r.parkIn)active.push(c.r.arrive)
+  if(inLotExit(c,d.px))active.push({path:c.r.leave,c});
+  if(c.r.arrive?.port.lot&&c.s>=c.r.parkIn)active.push({path:c.r.arrive,c,inside:true})
  }
  const requests=[...locks.entries()].filter(([t,c])=>t.lot.doors.length>1&&c.r.arrive?.port===t&&c.s<c.r.parkIn);
  requests.sort((a,b)=>a[1].r.parkIn-a[1].s-(b[1].r.parkIn-b[1].s)||a[1].id-b[1].id);
  for(const [t,c] of requests){
-  if(active.some(q=>q.port!==t&&aisleOverlap(c.r.arrive,q,d.px)))locks.delete(t);
-  else active.push(c.r.arrive)
+  const other=active.find(q=>q.inside?lotEntryConflict(c.r,q.c):q.path.port!==t&&aisleOverlap(c.r.arrive,q.path,d.px));
+  if(other){locks.delete(t);blocked.set(t,other.c)}
+  else active.push({path:c.r.arrive,c})
  }
 }
 // Do not hold a junction while waiting for a nearby garage. A car
@@ -379,13 +404,15 @@ function lotApproachBlocked(d,c,end){
  if(!t?.lot||shortLotApproach(c.r)!==end)return false;
  const owner=d.parking.used.get(t);
  if(owner===c)return false;
- if(!owner&&c.s<c.r.parkIn-18){
+ let other=d.parking.blocked.get(t);
+ if(!owner&&!other&&c.s<c.r.parkIn-18){
   // A different door can still be using this aisle.
-  if(t.lot.doors.length===1||!d.cars.some(q=>q!==c&&(
+  if(t.lot.doors.length>1)other=d.cars.find(q=>q!==c&&(
    inLotExit(q,d.px)&&aisleOverlap(c.r.arrive,q.r.leave,d.px)||
-   nearLotEntry(q)&&aisleOverlap(c.r.arrive,q.r.arrive,d.px))))return false
+   nearLotEntry(q)&&lotEntryConflict(c.r,q)));
+  if(!other)return false
  }
- c.reason='Otopark girişi';c.blockedBy=owner?.id||0;
+ c.reason='Otopark girişi';c.blockedBy=(owner||other)?.id||0;
  return true
 }
 function parkingRoom(d,c,room){
@@ -444,7 +471,7 @@ function parkingRoom(d,c,room){
   const t=r.arrive.port;
   if(t.lot&&d.parking.used.get(t)!==c&&s<r.parkIn){
    const gap=Math.max(0,r.parkIn-s-3.2);
-   if(gap<room){c.reason='Otopark girişi';c.blockedBy=d.parking.used.get(t)?.id||0;room=gap}
+   if(gap<room){c.reason='Otopark girişi';c.blockedBy=(d.parking.used.get(t)||d.parking.blocked.get(t))?.id||0;room=gap}
   }else if(s>=r.parkIn&&!c.blockedBy)c.reason='Park ediyor'
  }
  return room

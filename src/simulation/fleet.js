@@ -26,10 +26,21 @@ function readFlows(rows){
  return valid
 }
 function armTag(a){return {id:a.g.o.id,at:a.s/a.g.L,step:a.step}}
+function flowArmIndices(cfg,j){
+ return cfg.arms.map(p=>j.arms.findIndex(a=>a.g.o.id===p.id&&a.step===p.step&&Math.abs(a.s/a.g.L-p.at)<Math.min(.09,Math.max(.003,lw(a.g)*.75/a.g.L))))
+}
 function matchFlow(cfg,j){
  if(cfg.arms.length!==j.arms.length||cfg.ring!==(j.ring?.id||0))return null;
- const ix=cfg.arms.map(p=>j.arms.findIndex(a=>a.g.o.id===p.id&&a.step===p.step&&Math.abs(a.s/a.g.L-p.at)<Math.min(.09,Math.max(.003,lw(a.g)*.75/a.g.L))));
+ const ix=flowArmIndices(cfg,j);
  return ix.includes(-1)||new Set(ix).size!==ix.length?null:ix
+}
+// Splitting a road for a driveway may replace a junction arm. Keep
+// the signal when a strict majority of the original arms still match.
+// Turn shares and controls depend on the exact layout and stay local.
+function retainedLights(cfg,j){
+ if(!cfg.lights||cfg.ring||j.ring||j.arms.length<3)return false;
+ const matches=new Set(flowArmIndices(cfg,j).filter(i=>i>=0)).size;
+ return matches>=3&&matches*2>cfg.arms.length&&matches*2>j.arms.length
 }
 function presetFlow(j,preset='normal'){
  const cfg={arms:j.arms.map(armTag),entries:[],seed:j.type==='uturn'?2080:42,ring:j.ring?.id||0,mode:'ring',preset};
@@ -64,6 +75,7 @@ function localConfig(j){
   }
   return {...base,lights:!!saved.lights,seed:saved.seed,preset:saved.preset,mode:saved.mode}
  }
+ if(live().flows?.some(f=>retainedLights(f,j)))base.lights=true;
  return base
 }
 // One service window per legal incoming arm. Clocks count tenths of seconds.
@@ -85,7 +97,7 @@ function redSignal(plan,arm,time){
 function storeFlow(cfg){
  const j=n;
  saveChange(data=>{
-  data.flows=(data.flows||[]).filter(v=>!matchFlow(v,j));data.flows.push(cfg)
+  data.flows=(data.flows||[]).filter(v=>!matchFlow(v,j)&&!retainedLights(v,j));data.flows.push(cfg)
  })
 }
 function trafficDemo(kind){
