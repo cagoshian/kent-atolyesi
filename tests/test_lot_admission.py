@@ -12,7 +12,7 @@ with browser_session(Path(__file__).stem) as h:
     h.roundtrip()
     result=h.E("""()=>{
       sim.enter();
-      const cfg=sim.regionSettings({seed:42,rate:1500,automatic:false,walkPark:38});
+      const cfg=sim.regionSettings({seed:42,rate:1500,automatic:false,walkPark:38,parkShare:100});
       const d=sim.newDistrict([],cfg);
       const active=new Set(),out=new Set();
       let duplicate=0,waits=0;

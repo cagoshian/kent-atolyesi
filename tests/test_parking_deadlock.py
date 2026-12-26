@@ -6,7 +6,7 @@ run = """({mode,seed,rate,pair,restore,limit})=>{
  const city=sim.neighbourhoodDemo();
  city.simulation.driving=mode;
  loadDoc(city);sim.enter();
- const d=sim.newDistrict([],sim.regionSettings({rate,seed}));
+ const d=sim.newDistrict([],sim.regionSettings({rate,seed,parkShare:100}));
  const [front,rear]=pair, parked=[],reversed=[],slots=new Map();
  let yielded=false,restored=false;
  const check=(ok,why)=>{if(!ok)throw Error(mode+' tick '+d.clock+' '+why)};

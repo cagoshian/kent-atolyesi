@@ -15,7 +15,7 @@ with browser_session(Path(__file__).stem) as h:
     result=h.E("""()=>{
       doc.simulation={rules:[],driving:'aggressive'};
       sim.enter();
-      const d=sim.newDistrict([],sim.regionSettings({automatic:false,rate:1700,seed:42}));
+      const d=sim.newDistrict([],sim.regionSettings({automatic:false,rate:1700,seed:42,parkShare:100}));
       let through=0,spawn=0;
       for(let i=0;i<11500;i++){
         if(i===2700)d.arrivals=false;

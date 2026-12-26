@@ -134,7 +134,15 @@ function parkingTrip(d,origin,base){
   candidates.push({a,paths});
   if(candidates.length>=6)break
  }
- const to=nearbySpaces(d,target).filter(({a,meters})=>meters<=limit&&!a.hold&&!a.car);
+ // Yolculukların parkShare kadarı (varsayılan %25) varışta park yeri arar.
+ // Diğerleri park yeri ayırmadan hedefte sağa yanaşır (approachCurb).
+ // Sayaca dayalı seçim, aynı ayar ve tohumda aynı sonucu verir.
+ const id=d.total+1,share=d.cfg.parkShare??25;
+ const parks=Math.floor(id*share/100)>Math.floor((id-1)*share/100);
+ let to=parks?nearbySpaces(d,target).filter(({a,meters})=>meters<=limit&&!a.hold&&!a.car):[];
+ // Otopark önceliklidir; erişimde yoksa park cebi veya yol kenarı park yeri.
+ const lotOnly=to.filter(({a})=>a.slot.port.kind==='lot');
+ if(lotOnly.length)to=lotOnly;
  let best=null,secondary=null;
  for(const candidate of [...candidates,null]){
   const start=candidate?.a;
@@ -187,7 +195,7 @@ function parkingTrip(d,origin,base){
  }
  best??=secondary;
  if(!best)return chooseRoute(d,origin,base);
- const {start,dest,place,goal,walk}=best,id=d.total+1;
+ const {start,dest,place,goal,walk}=best;
  const choice=chooseRoute(d,place,{target:goal,route:best.route,L:best.L,cost:best.cost},target);
  const route=choice.route.slice();
  const selected=(a,k)=>a&&(k?.via?{...a.slot,via:k.via,port:k.port}:a.slot);

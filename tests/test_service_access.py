@@ -15,7 +15,7 @@ with browser_session(Path(__file__).stem) as h:
     h.roundtrip()
     report = h.E("""()=>{
       sim.enter();
-      const cfg=sim.regionSettings({automatic:false,seed:42,rate:1300});
+      const cfg=sim.regionSettings({automatic:false,seed:42,rate:1300,parkShare:100});
       const d=sim.newDistrict([],cfg),p=d.net.places.find(q=>q.house);
       const g=roads.find(g=>g.o.service);
       let both=0,visits=0;

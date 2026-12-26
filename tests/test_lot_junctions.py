@@ -27,7 +27,7 @@ with browser_session(Path(__file__).stem) as h:
   result=h.E("""lights=>{
     if(!lights)doc.simulation.flows=[];
     sim.enter();
-    const d=sim.newDistrict([],sim.regionSettings({automatic:false,rate:900,seed:42}));
+    const d=sim.newDistrict([],sim.regionSettings({automatic:false,rate:900,seed:42,parkShare:100}));
     const ports=d.net.parking.ports.map(t=>[t.door.terminal,t.entry.entries.length,t.exit.entries.length]);
     let simultaneous=0;
     for(let i=0;i<15000;i++){

@@ -6,7 +6,7 @@ function regionSettings(v={}){
  const point=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6);
  const polygon=Array.isArray(v?.polygon)&&v.polygon.length>=3&&v.polygon.length<=150&&v.polygon.every(point)?v.polygon.map(p=>p.slice()):[];
  const pois=Array.isArray(v?.pois)?v.pois.filter(q=>point(q?.p)).slice(0,300).map((q,i)=>({key:/^user[0-9]{1,16}$/.test(q.key)?q.key:'user'+i,p:q.p.slice(),name:String(q.name||'POI').slice(0,48),kind:Object.hasOwn(placeKinds,q.kind)?q.kind:'work',weight:Math.round(num(q.weight,1,30,5))})):[];
- return {polygon,pois,fleetOn:v?.fleetOn!==false,walkPark:Math.round(num(v?.walkPark,10,600,250)),seed:Math.round(num(v?.seed,1,99999999,42)),rate:Math.round(num(v?.rate,0,15000,0)),automatic:v?.automatic!==false,transit:v?.transit!==false,transferWalk:Math.round(num(v?.transferWalk,0,800,220)),changes:Math.round(num(v?.changes,0,2,2))}
+ return {polygon,pois,fleetOn:v?.fleetOn!==false,walkPark:Math.round(num(v?.walkPark,10,600,250)),parkShare:Math.round(num(v?.parkShare,0,100,25)),seed:Math.round(num(v?.seed,1,99999999,42)),rate:Math.round(num(v?.rate,0,15000,0)),automatic:v?.automatic!==false,transit:v?.transit!==false,transferWalk:Math.round(num(v?.transferWalk,0,800,220)),changes:Math.round(num(v?.changes,0,2,2))}
 }
 function polygonValid(ps){
  if(ps.length<3||Math.abs(area(ps))<.001)return false;

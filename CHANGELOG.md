@@ -1,8 +1,14 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-682) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-683) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 6.8.3
+
+- Varsayılan olarak araç yolculuklarının %25'i varışta park yeri arar. Yürüme mesafesinde boş otopark yeri varsa otopark, yoksa park cebi veya yol kenarı park yeri kullanılır.
+- Kalan %75 park yeri ayırmadan hedefte sağa yanaşır. Uygun park yeri bulamayan araçlar da aynı şekilde davranır; bu yüzden gerçekleşen park oranı %25'in altında kalabilir.
+- Oran `parkShare` trafik ayarında (0–100) tutulur.
 
 ## v3.0 Beta 6.8.2
 
