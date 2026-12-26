@@ -1,0 +1,66 @@
+const icons={
+ node:'M3 4l6 6m6 4 6 6M3 20l6-6m6-4 6-6M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ listStats:'M4 20h16M6 16v-5h2v5H6Zm5 0V4h2v12h-2Zm5 0V8h2v8h-2Z',
+ drive:'M3 17v-5l2-6q.3-1 1.5-1h11Q19 5 19 6l2 6v5H3ZM3 11h18M5 17v2h2v-2m10 0v2h2v-2M6 14h2m8 0h2',
+ play:'M6 4 20 12 6 20Z', pause:'M7 4H9V20H7ZM15 4H17V20H15Z',skip:'M5 5 15 12 5 19ZM19 5v14',
+ reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',warn:'M2 21 12 3l10 18zM12 10v4m0 3v.2',
+ target:'M3 12h4m10 0h4M12 3v4m0 10v4M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ curves:'M4 20V5h6M4 20Q5 9 14 10h6m-4-4 4 4-4 4M11 20q0-4 9-3',
+ backArrow:'M20 12H4m6-6-6 6 6 6',
+ pole:'M12 16v6m-3 0h6M4 12h16v5H4zM12 12V9m0-7a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7',
+ shapeEdit:'M3 18Q12 20 12 10T21 2M2 16h4v4H2ZM10 8h4v4h-4ZM17 2h4v4h-4ZM16 18h6m-3-3v6',
+ apron:'M4 18 9 5q1-3 4-1l8 12q2 4-3 4H6q-3 0-2-2ZM7 18l4-11m-1 11 4-9m-1 9 3-6m0 6 2-3',
+ guide:'M12 3v2M12 19v3M3 5h15l3 3-3 3H3ZM21 13H6l-3 3 3 3h15Z',
+ bump:'M2 18h20M2 15h2c2-10 14-10 16 0h2M8 10l-1 5M13 8l-1 7M17 10l-1 5',
+ moveUp:'M12 20V4m-7 7 7-7 7 7',
+ medEdit:'M7 3v18M17 3v18M12 3v4M12 17v4M4 12h16m-3-3 3 3-3 3M7 9l-3 3 3 3',
+ bus:'M5 15V6Q5 3 12 3T19 6V15Q19 18 16 18H8Q5 18 5 15ZM5 11H19M6 7H18M8 14.5H9M15 14.5H16M7 18V21M17 18V21',
+ busStop:'M4 3H16Q18 3 18 5V13Q18 15 16 15H4Q2 15 2 13V5Q2 3 4 3ZM6 12V6H14V12M6 9H14M10 15V21M7 21H13M21 5V19',
+ lines:'M7.5 5H16.5A3.5 3.5 0 0 1 16.5 12H8A3.5 3.5 0 0 0 8 19H16.5M3.5 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.5 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+ lot:'M3 21V5a2 2 0 012-2h14a2 2 0 012 2v16M9 15V6h4a3 3 0 010 6H9M3 18h18M8 18v3m8-3v3',
+ parking:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3ZM9 17V7h4a3 3 0 0 1 0 6H9',
+ minibus:'M7 3h10q3 0 3 3v10q0 2-2 2H6q-2 0-2-2V6q0-3 3-3ZM4 6h16M4 12h16M7 15h1m8 0h1M7 18v3m10-3v3M2 8v2m20-2v2',
+ taper:'M3 3h5c7 0 4 5 11 5h2M3 21h5c7 0 4-5 11-5h2M3 12h3m3 0h2',
+ corner:'M3 20V12Q3 3 12 3H21M9 21V13Q9 9 13 9H21M15 14H20V20',menu:'M3 6h18M3 12h18M3 18h18',select:'M5 3l15 10-7 1-3 7z',pan:'M8 11V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v6q0 8-7.3 8-4.5 0-7-4l-3.5-6q0-3 3-1l2 2z',
+ measure:'M2 16 16 2l6 6L8 22zM6 12l3 3m0-6 2 2m1-5 3 3',road:'M7 3 3 21M17 3l4 18M12 3v3m0 4v4m0 4v3',
+ dirt:'M3 21q0-7 6-9t4-9M12 21q0-5 5-7t1-11M3 8h.1M5 4h.1M20 20h.1M8 7h.1',
+ pocket:'M7 21V3M3 7l4-4 4 4M7 18q0-5 6-5h8m-4-4 4 4-4 4', join:'M2 12h7m-3-3 3 3-3 3m16-3h-7m3-3-3 3 3 3M12 4v16', split:'M3 18 21 6M3 7l6 3M15 14l6 3M12 2v3m0 14v3',
+ building:'M4 21V4h10v17m0-13h6v13M2 21h20M7 8h1m3 0h.5M7 12h1m3 0h.5M8 21v-5h3v5m6-9h.5m-.5 4h.5',
+ service:'M3 20h12V9H3Zm-1-12 7-5 7 5m-10 12v-7h6v7m8-14v9q0 5-4 5M7 16h4',
+ poi:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0ZM9 10h6m-3-3v6',
+ grass:'M20 3c-1 3-5 2-10 3C1 8 2 21 12 20c8-1 10-11 8-17ZM3 22 15 10',
+ median:'M3 2v20M21 2v20M9 5a3 3 0 0 1 6 0v14a3 3 0 0 1-6 0zM9 10l6-5m-6 10 6-5m-6 10 6-5',
+ circle:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+ cross:'M2 3h20M2 21h20M4 7h2v10H4zM11 7h2v10h-2zM18 7h2v10h-2z',
+ sign:'M12 16v6M8 2h8l4 4v6l-4 4H8l-4-4V6ZM8 9h8',
+ text:'M4 7V4h16v3M12 4v16M8 20h8',metro:'M5 16V6Q5 3 8 3H16Q19 3 19 6V16Q19 18 17 18H7Q5 18 5 16ZM5 11H19M9 18L6 21M15 18L18 21M9 14H9.1M15 14H15.1M12 4V11',
+ stop:'M2 12H5M19 12H22M5 12A7 7 0 1 0 19 12A7 7 0 1 0 5 12M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ minus:'M5 12H19',plus:'M5 12H19M12 5V19',undo:'M9 4 3 10l6 6M4 10h9q8 0 8 9',redo:'M15 4l6 6-6 6M20 10h-9q-8 0-8 9',
+ help:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9 9a3 3 0 1 1 5 2q-2 1-2 3M12 17h.01',
+ export:'M12 16V3M7 8l5-5 5 5M4 14v6h16v-6',save:'M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6',
+ folder:'M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8z',sliders:'M3 7h3M10 7h11M6 5v4h4V5ZM3 17h10M17 17h4M13 15v4h4v-4Z',
+ layers:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',
+ image:'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M14 8a1.5 1.5 0 1 1 3 0 1.5 1.5 0 1 1-3 0',
+ grid:'M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16',magnet:'M4 3h5v10a3 3 0 0 0 6 0V3h5v10a8 8 0 0 1-16 0zM4 8h5M15 8h5',
+ fit:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',demo:'M2 8h6V2M16 2v6h6M22 16h-6v6M8 22v-6H2M12 4v16M4 12h16',
+ trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+ close:'M5 5l14 14M19 5 5 19',check:'M4 12l5 5L20 6',eye:'M2 12Q12-3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ hide:'M3 3l18 18M9 5q8-2 13 7l-3 4M5 8l-3 4q6 9 14 6',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',unlock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 15v2',
+ arrow:'M3 12h18M15 6l6 6-6 6',pin:'M5 10a7 7 0 1 1 14 0q0 4-7 12-7-8-7-12M10 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0',
+ plane:'M12 1L14 4V9L22 15V17L14 14V19L17 21V22L12 21L7 22V21L10 19V14L2 17V15L10 9V4Z',
+ port:'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 8v13M7 11h10M3 15q9 12 18 0M3 15v4M21 15v4',
+ city:'M3 21V8h6v13M9 21V3h7v18M16 10h5v11H2M12 7h1M12 11h1M12 15h1'
+};
+function icon(k){return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'}
+const $=k=>document.getElementById(k),all=s=>[...document.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const groups=[
+ ['Genel','select','pan','measure'],
+ ['Yerleşim','building','poi','lot'],
+ ['Toplu taşıma','lines','metro','stop','busStop','bus'],
+ ['Yol ağı','road','node','service','shapeEdit','apron','dirt','pocket','parking','minibus','split','join','median','medEdit','circle'],
+ ['Trafik ve çevre','pole','sign','guide','bump','cross','grass','text']
+];
+const tools={lot:['Otopark','⇧ G'],node:['Bağlantılar','N'],building:['Bina','⇧ B'],service:['İç yol','⇧ Y'],poi:['İlgi noktası','⇧ N'],pole:['Levha direği','⇧ T'],shapeEdit:['Asfalt düzenle','E'],apron:['Asfalt ve ada','⇧ A'],guide:['Yönlendirme tabelası','⇧ L'],bump:['Kasis','⇧ K'],medEdit:['Refüj düzenle','⇧ R'],lines:['Hatlar','⇧ H'],busStop:['Otobüs durağı','⇧ D'],bus:['Otobüs hattı','⇧ O'],parking:['Park cebi','⇧ P'],minibus:['Otobüs cebi','⇧ M'],taper:['Şerit geçişi','D'],corner:['Köşe yumuşat','K'],stamp:['Şerit okları',''],select:['Seç ve düzenle','V'],pan:['Gez','H'],measure:['Ölç','M'],road:['Yol','Y'],dirt:['Tarla yolu','T'],pocket:['Dönüş cebi','C'],split:['Yolu böl','B'],join:['Yolları birleştir','J'],median:['Refüj çiz','R'],circle:['Kavşak adası','O'],grass:['Çimen / alan','A'],cross:['Yaya geçidi','P'],sign:['Trafik levhası','L'],text:['Yazı','W'],metro:['Metro hattı','U'],stop:['İstasyon','I'],scale:['Ölçeği ayarla','']};
+const layerInfo={tags:['Yer adları','pin','#485b89'],notes:['Belirsiz noktalar','help','#ba621c'],mark:['İşaretler ve yazılar','sign','#b7514d'],bus:['Otobüs','bus','#1965cb'],rail:['Metro','metro','#bd3277'],island:['Refüj ve adalar','median','#5a8a31'],ways:['Yollar','road','#435c72'],areas:['Alanlar','grass','#287e56'],image:['Kuşbakışı görsel','image','#615f9e'],coast:['Kıyılar ve zemin','map','#387e95']};
+const layerFor={lot:'areas',node:'ways',building:'areas',poi:'mark',service:'ways',pole:'mark',shapeEdit:'ways',apron:'ways',guide:'mark',bump:'mark',bus:'bus',busStop:'bus',parking:'ways',minibus:'ways',taper:'ways',corner:'ways',stamp:'ways',road:'ways',dirt:'ways',pocket:'ways',split:'ways',join:'ways',median:'island',circle:'island',grass:'areas',cross:'mark',text:'mark',sign:'mark',metro:'rail',stop:'rail'};
+const surface={grass:'Çimen',concrete:'Beton',paint:'Taralı'},fills={grass:'Çimen',park:'Ağaçlık',earth:'Toprak',paving:'Sert zemin',water:'Su',building:'Bina',custom:'Özel renk'};

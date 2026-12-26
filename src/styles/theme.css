@@ -1,0 +1,84 @@
+
+/* The project canvas, signs, photos and exports keep their original colours. */
+:root.dark{color-scheme:dark;--ink:#e7efee;--muted:#a5beb9;--dim:#96afa9;--green:#72e3bf;--mint:#16493e;--soft:#132528;--border:#35484c;--shadow:0 5px 22px #020a0e55;--panel:#19272b;--raised:#24363a}
+.dark :is(body,header,aside,dialog,.sModes,#hintbar,#simPlayer,#inspector,#selectedActions,#tabs,.sFoot,#leftBottom,.float,#simTop .float){background:var(--panel);color:var(--ink);border-color:var(--border)}
+.dark #stage{background:#0e191e}
+.dark dialog::backdrop{background:#020a10ac}
+.dark :is(button,select,input:not([type=color]),textarea,#flowForm input,#flowForm select,#tabs button,#leftBottom button,.sHead input,.sHead select,.poleRow>button:first-child,.sFoot button:first-child){background-color:var(--raised);color:var(--ink);border-color:var(--border);accent-color:#32bea0}
+.dark :is(nav button,.segments button,.simRow,.link,.bar button,.title button,.layer button,#tabs button){background:transparent;color:#c7d9d7}
+.dark :is(nav button kbd,small,h4,p,.sStat span,.sDesc,.sRead,.rgLegend,.sHead p,.simRow small,.sRow,.sTrips small,.mergeInfo span,.serviceRow span small,.modeTrip small,.edgeLegend,.bayKey,.check,.field,.check label,.layer,.sKey,.fxCar .sStat span,.sRead span,.sRead b,.sKey,.sNumber,.sTotals>div,.scope,.modeList,.sStat,.brand span,#state,#hint,#coords,label){color:var(--muted)}
+.dark :is(h2,h3,button b,.sStat b,.sRead b,.heading b,.sTotals b,.sRead #fxClock,.title button,#simRight h2,.fxCounts b,dialog .entry b){color:var(--ink)}
+.dark :is(.brand span,kbd,.segments,.palette,.card,.tapgrid,.poleIntro,.sNumber,.joinlink,.sTotals>div,.fxDemand,.platePart,.guideSample,.linkCard,.mergeInfo,.rgTrip,.rgLog,.modeTrip,.fxCounts div,.fxCounts div:nth-child(4),.sModes .segments){background:var(--raised);border-color:var(--border);color:#c5dcdb}
+.dark :is(.badge,.sState.ok,.selected .sNumber,.rgCustom,.modeCounts div:first-child){color:#8ce9ce;background:#17473d}
+.dark .modeCounts div:nth-child(2){background:#1a3752;color:#92caff}
+.dark .modeCounts div:nth-child(3){background:#3e2e51;color:#dbb8f9}
+.dark :is(button.primary,.simulating #simToggle){background:#137a62;border-color:#29a68b;color:white}
+.dark button:hover:enabled,.dark #tabs button:hover{background:#334b50;color:#f8fcfb}
+.dark button.primary:hover:enabled{background:#168971}
+.dark :is(button.on,button.active,.simRow.selected,nav button.on,.segments button.on,.segments button.on:hover:enabled,#tabs button.on,.sFoot button:first-child:hover){background:var(--mint);color:var(--green);border-color:#368d75}
+.dark :is(.note,.sNumber.warn,.sState,.fxCounts:not(.modeCounts) div:nth-child(2),#simRight .fxCar,#simRight .driving button.on[data-i="1"],.routeOptions button.on){color:#ffda91;background:#4e3d25;border-color:#9c7637}
+.dark :is(.danger,.warn,.sBan,.signNotice,.sTrips button.sBan.on,.sPairs button.sBan.on,.fxExits .closed,.fxDemand .bad){color:#ff9e96;background:#4b2a2f;border-color:#8f4345}
+.dark .danger:hover:enabled{background:#703337!important}
+.dark :is(#themeSwitch,.link,.sRead .live,.mergeInfo small){color:#81e3c5}
+.dark button:focus-visible{outline:2px solid #79efca;outline-offset:1px}
+@media(max-width:595px){header{gap:4px;padding-inline:6px}header .brand b,header [data-act=help]{display:none}header .icon{padding-inline:6px}header .title button{max-width:75px}}
+
+
+.dark nav button .ico{color:#a2bcb7}
+.dark nav button.on :is(.ico,kbd),.dark .tip b,.dark #simRight button.link{color:var(--green)}
+.dark :is(.sStat,.sTotals) b,.dark .sStat b span,.dark #simRight .sStat b span{color:#ebf4f2}
+.dark .modeCounts div b{color:inherit}
+.dark .tip,.dark .simRow small,.dark #simLeft p,.dark .fxCounts div{color:#bcd1cc}
+.dark .dgm{background:#c9d9d6}
+.dark .fxCounts.modeCounts div:nth-child(2){color:#a4cfff}
+.dark .fxCounts.modeCounts div:nth-child(3){color:#e8cbff}
+.dark .fxCounts.modeCounts div:first-child{color:#9aedd3}
+.dark #simRight :is(.sStat,.tip,.sDesc,.check),.dark #simRight .sStat span{color:#bbd0cd}
+.dark #simRight .sStat b,.dark #simRight .sStat b span{color:var(--ink)}
+
+
+.gateCard{border:1px solid var(--border);border-radius:10px;margin:10px 0 0;padding:9px 10px 11px;background:var(--soft)}
+.gateHead,.gatePanel .gateHead{display:flex;align-items:center;gap:6px}
+.gateHead strong{flex:1;font-size:12px;line-height:1.15}
+.gateHead b{display:inline-flex;justify-content:center;padding:3px 6px;min-width:27px;color:#fff;font-size:11px;border-radius:6px}
+.gatePanel .gateHead .icon{padding:4px;width:26px;height:26px}
+.gateRoad{margin:3px 0 8px;color:var(--muted);font-size:11.5px;overflow-wrap:anywhere}
+.gateCard .flex{align-items:flex-end}
+.gateCard .flex>.field{margin:0}
+.gateCard .flex>.field:first-child{flex:1.48}
+.gateCard select,.gateCard input[type=number]{font-size:12px;padding-left:7px}
+.gateCard input[type=number]{padding-right:22px}
+.gateCard .num span{right:6px}
+.gatePanel .flex>button{padding-left:5px;padding-right:5px}
+.gateCard+.field{margin-top:12px}
+.gatePanel .note{margin:7px 0 10px}
+.gateCard.pickedGate{outline:2px solid var(--green);outline-offset:-1px}
+
+#dialog:has(.ptReport){max-width:min(94vw,822px);height:auto}
+.ptReport{font-size:13px;line-height:1.45}
+.ptTabs,.ptCards,.ptSort{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ptTabs button:last-child{margin-left:auto}
+.ptSort .ptActive,.dark .ptSort .ptActive,.ptTabs .ptActive,.ptTag,.dark .ptTag,.dark .ptTabs .ptActive{background:var(--mint);color:var(--green);border-color:transparent}
+.ptTabs .ptActive{padding:7px 12px;font-size:12px}
+.ptCards{margin:16px 0 9px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+.ptCards div{border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--muted);font-size:11px}
+.ptCards strong{display:block;font-size:20px;color:var(--ink)}
+.ptCards div:first-child{background:var(--green);color:var(--soft)}
+.ptCards div:first-child strong{color:inherit}
+.ptReport h3,.ptReport h4{margin:18px 0 7px;font-size:15px}
+.ptReport h4{font-size:13px}
+.ptReport .ptNote{margin:8px 0;font-size:12px;color:var(--muted)}
+.ptWrap{overflow:auto;border:1px solid var(--border);border-radius:10px;max-height:46vh}
+.ptWrap table{font-size:12px;width:100%;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums}
+.ptWrap th{background:var(--soft);color:var(--muted);position:sticky;top:0;z-index:1;font-size:11px}
+.ptWrap td,.ptWrap th{padding:9px 12px;white-space:nowrap}
+.ptWrap tr+tr td{border-top:1px solid var(--border)}
+.ptWrap :is(td,th):first-child{text-align:left;white-space:normal;min-width:125px}
+.ptWrap tr:hover td{background:var(--soft)}
+.ptWrap .ptTag{padding:5px 9px;min-height:24px;font-size:12px;gap:4px}
+.ptTag .ico{width:14px;height:14px}
+.ptBar{background:var(--border);height:5px;border-radius:3px;overflow:hidden;margin-top:5px}
+.ptBar i{display:block;height:100%;background:var(--green)}
+.ptBar.hot i{background:#ed8649}
+@media(max-width:620px){.ptCards{grid-template-columns:1fr 1fr}.ptTabs button{padding:6px!important;font-size:11px!important}.ptWrap :is(td,th){padding:8px}}
+

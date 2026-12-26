@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:">
+<title>Kent Atölyesi 3.0 · Beta 6.5 · Şehir planı</title>
+<!--license-->
+<style>/*styles*/</style>
+</head>
+<body>
+<header>
+ <button data-act="tools" class="icon mobile" data-ico="menu" title="Araçlar"></button>
+ <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#08795e"/><g fill="none" stroke="#f5fff8" stroke-linecap="round" stroke-width="3.2"><path d="M10 28V9M10 20L24 7M17 14L27 27"/><path stroke="#92eebd" d="M17 25L21 29"/></g></svg><b>Kent Atölyesi</b><span>3.0 β6.5</span></div>
+ <div class="title"><button id="docTitle" data-act="rename" title="Proje adını değiştir"></button><small id="state"></small></div>
+ <div class="topflex"></div>
+ <button id="simToggle" data-act="sim" data-ico="drive" title="Trafik simülasyonu (Shift + S)"><span>Simülasyon</span></button>
+ <div class="actions"><button class="icon" data-act="undo" title="Geri al (Ctrl + Z)" data-ico="undo"></button><button class="icon" data-act="redo" title="Yinele (Ctrl + Y)" data-ico="redo"></button></div>
+ <button type="button" id="themeSwitch" class="icon" title="Koyu mod" data-act="theme" aria-label="Koyu mod" aria-pressed="false"></button>
+ <button class="icon" title="Yardım ve kısayollar (?)" data-ico="help" data-act="help"></button>
+ <button data-act="file" data-ico="folder" title="Projeler">Proje</button>
+ <button data-ico="export" data-act="export" title="Görsel olarak dışa aktar">Dışa aktar</button>
+ <button class="primary" data-ico="save" data-act="save" title="JSON kaydet (Ctrl + S)">Kaydet</button>
+ <button class="icon mobile" data-act="props" data-ico="sliders" title="Özellikler"></button>
+</header>
+<main>
+ <aside id="left"><nav id="toolbox"></nav><div id="leftBottom"><button data-act="demo" data-ico="demo">Örnek kavşak</button></div></aside>
+ <aside id="simLeft"></aside>
+ <div id="stage">
+  <svg id="canvas" tabindex="0" xmlns="http://www.w3.org/2000/svg" aria-label="Plan çalışma alanı">
+   <defs id="defs"></defs>
+   <g id="world"><g id="paper"></g><g id="base"></g><image id="photo" preserveAspectRatio="none"/><g id="grid"></g><g id="scene"></g><g id="annotation"></g><g id="overlay"></g></g>
+  </svg>
+  <div id="simView"><canvas id="track" aria-label="Şerit bağlantıları ve araç testi" tabindex="0"></canvas><canvas id="vehicle"></canvas><div id="simTop"></div><div id="simPlayer"></div></div>
+  <div id="maptop">
+   <div class="float bar switch"><button data-act="plan" data-ico="map">Plan</button><button data-act="photo" data-ico="image">Görüntü</button></div>
+   <div class="float bar"><button data-act="snap" data-ico="magnet" class="icon" title="Noktaları yakala (S)"></button><button data-act="grid" class="icon" data-ico="grid" title="Izgara (G)"></button><button data-act="fit" class="icon" data-ico="fit" title="Tümünü sığdır (F)"></button></div>
+  </div>
+  <div id="feedback" role="status"></div>
+  <div id="bottombar"><div id="ruler"></div><div id="floating"></div><div class="float bar" id="zoom"><button class="icon" data-act="out" data-ico="minus" title="Uzaklaştır"></button><button id="percent" title="Tümünü sığdır" data-act="fit"></button><button class="icon" data-act="in" data-ico="plus" title="Yakınlaştır"></button></div></div>
+  <div id="hintbar"><span id="hint"></span><span id="coords"></span></div>
+  <div id="dropzone">Görseli veya JSON projesini bırak</div>
+ </div>
+ <aside id="simRight"></aside>
+ <aside id="right">
+  <div id="tabs"><button data-act="properties" data-ico="sliders">Özellikler</button><button data-act="layers" data-ico="layers">Katmanlar</button></div>
+  <div id="inspector"></div>
+  <div id="selectedActions"></div>
+ </aside>
+</main>
+<input type="file" id="fileInput" hidden accept="application/json,.json"><input type="file" id="bgInput" hidden accept="image/png,image/jpeg,image/webp">
+<dialog id="dialog"></dialog>
+<script>
+'use strict';
+/*code*/
+</script></body></html>

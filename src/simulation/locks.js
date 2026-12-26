@@ -1,0 +1,396 @@
+// A refuge has to fit the entire vehicle, including the bends at both ends.
+// Project the envelope of each row, including departures inside the row.
+function streetPlan(r){
+ const parts=[];
+ for(const {e,start,end} of r.sections){
+  const g=e.road||(e.parking&&(start===0?r.leave:r.arrive)?.port.g);
+  if(!g?.park?.pocket)continue;
+  const dir=e.d||(start===0?r.leave:r.arrive).port.d;
+  const a=transitionProject(g,posAt(r.way,start/r.px)).s,b=transitionProject(g,posAt(r.way,end/r.px)).s;
+  const p=last(parts);
+  if(p?.g===g&&p.dir===dir&&p.end===start){p.b=b;p.end=end}
+  else parts.push({g,dir,a,b,start,end})
+ }
+ r.streets=[];
+ for(const {g,dir,a,b,start,end} of parts){
+  const rows=parkingRows(g),px=r.px;
+  const post=posted(g,dir),rank=post.some(f=>f.type==='giveWay')?-2:post.some(f=>f.type==='passFirst')?2:(dir>0?g.park.right:g.park.left)?0:1;
+  for(const row of dir>0?rows:rows.slice().reverse()){
+   const first=dir>0?row.start:row.end,final=dir>0?row.end:row.start;
+   const before=(first-a)*dir*px,after=(b-final)*dir*px;
+   if((final-a)*dir*px< -10.5||(b-first)*dir*px< -10.5)continue;
+   const s=t=>clamp(nearestTravel(r,at(g,t),start,end).s,start,end);
+   const line=before<11.4?Math.max(0,start+before-11.4):s(first)-11.4;
+   const exit=after<10.6?Math.min(r.L,end+10.6-after):s(final)+10.6;
+   const prev=last(r.streets);
+   if(prev&&prev.g===g&&line<prev.exit+.2){
+    prev.keys.push(row.key);prev.exit=Math.max(prev.exit,exit)
+   }else r.streets.push({g,keys:[row.key],dir,line:Math.max(0,line),exit:Math.min(r.L,exit),rank})
+  }
+ }
+ for(const [i,t] of r.streets.entries()){
+  const next=r.streets[i+1];
+  t.end=Math.min(r.L,next?.line??Infinity,t.exit+1.15);
+  t.out=bodyAt(r,t.end);
+  t.capacity=next&&next.g===t.g?1+Math.max(0,Math.floor((next.line-t.exit)/6.4)):1;
+  // Hold before any intersection which has no storage before this row.
+  for(let k=r.gates.length-1;k>=0;k--){
+   const h=r.gates[k];
+   if(h.leave<=t.line+3&&h.leave+spacing>t.line)t.line=Math.min(t.line,h.line)
+  }
+ }
+}
+function streetBlock(d,r,t,c){
+ let booked=0;
+ for(const q of d.cars){
+  if(q===c)continue;
+  const v=q.street;
+  // A follower must not hold an exclusive resource in front of its leader.
+  if(c&&t.line>c.s+.15){
+   const a=c.body,b=q.body,x=b.x-a.x,y=b.y-a.y,h=x*a.u+y*a.v;
+   if(a.level===b.level&&h>0&&h<t.line-c.s+1.3&&Math.abs(x*a.v-y*a.u)<1.92&&a.u*b.u+a.v*b.v>.5)return q
+  }
+  if(v&&v.keys.some(k=>t.keys.includes(k))){
+   // A car already ahead in the same exit lane gets to clear it first.
+   // Keep the following reservation in force against oncoming traffic.
+   if(c&&q.lastLeader===c.id&&q.still>5&&v.dir===t.dir&&q.section.e.road===t.g&&c.section.e.road===t.g&&
+    (c.body.x-q.body.x)*q.body.u+(c.body.y-q.body.y)*q.body.v>0)continue;
+   if(q.s>=v.exit-4&&q.v<.5&&v.dir!==t.dir&&c&&c.s>=t.line-.3){
+    let pass=true;
+    for(let s=c.s;s<=Math.min(c.r.L,c.s+15);s+=.4)if(overlaps(bodyAt(c.r,s),q.body,.22)){pass=false;break}
+    if(pass)continue
+   }
+   if(v.dir!==t.dir||!c||v.end>=q.r.L-.1||t.end>=r.L-.1||++booked>=t.capacity||q.s<v.line+9)return q
+  }
+  const b=q.body,a=t.out;
+  if(b.level!==a.level)continue;
+  if(Math.abs(a.x-b.x)<9&&Math.abs(a.y-b.y)<9&&(
+    overlaps(a,b,.25)||((a.u*b.u+a.v*b.v)>.5&&Math.hypot(a.x-b.x,a.y-b.y)<6.4)))return q
+ }
+ return null
+}
+function canStartStreet(d,r){
+ if(!r.streets)streetPlan(r);
+ const t=r.streets[0];
+ if(!t||t.line>7)return true;
+ if(streetBlock(d,r,t,null))return false;
+ for(const q of d.cars){
+  const v=q.r.streets?.find(h=>h.exit>q.s);
+  if(v&&v.keys.some(k=>t.keys.includes(k))&&v.line-q.s<10)return false;
+  if(Math.hypot(q.body.x-r.first.x,q.body.y-r.first.y)>22)continue;
+  for(let s=0;s<Math.min(13,r.L);s+=1.4)if(overlaps(bodyAt(r,s),q.body,.45))return false
+ }
+ return true
+}
+function streetTraffic(d){
+ const requests=[];
+ for(const c of d.cars){
+  c.waitAt=null;c.meet=false;
+  for(const t of c.r.rows)if(!t.narrow&&c.s<=t.end&&c.s>=t.stop-20){
+   c.meet=d.cars.some(q=>q!==c&&Math.hypot(q.body.x-c.body.x,q.body.y-c.body.y)<19&&q.r.rows.some(h=>h.key===t.key&&h.d!==t.d))
+  }
+  if(!c.r.streets)streetPlan(c.r);
+  const t=c.r.streets.find(h=>c.s<h.exit-.001);
+  if(t!==c.street)c.street=null;
+  if(!t||c.street)continue;
+  if(c.retreat||c.yieldUntil>d.clock||t.line-c.s>3.2){c.waitAt=t.line;c.streetWait=0;continue}
+  const h=c.r.gates[c.idx];
+  if(h&&t.line===h.line&&!c.permit)continue;
+  c.since??=d.clock;
+  requests.push({c,t,rank:(t.line<=c.s+.01&&c.s<.01?1000:0)+t.rank+Math.floor((d.clock-c.since)/80)})
+ }
+ requests.sort((a,b)=>b.rank-a.rank||a.c.since-b.c.since||(a.t.line-a.c.s)-(b.t.line-b.c.s)||a.c.id-b.c.id);
+ for(const {c,t} of requests){
+  const q=streetBlock(d,c.r,t,c);
+  if(q){
+   c.waitAt=t.line;c.streetWait=q.id;
+   const h=c.r.gates[c.idx];
+   if(h&&t.line===h.line&&c.s<=h.line+.01){c.permit=false;c.granted=0;c.blockedBy=q.id;c.reason='Park boşluğunda yol ver'}
+  }
+  else{c.street=t;c.since=null}
+ }
+}
+// Protect the swept merging path of a kerb departure, even against a
+// new origin on the opposite side of the same street.
+function departureClear(d,r){
+ const out=r.leave&&!r.leave.port.lot;
+ for(const c of d.cars){
+  const q=c.r,leaving=q.leave&&!q.leave.port.lot&&c.s<q.parkOut+.5;
+  if(!leaving&&!out||Math.abs(r.first.x-c.body.x)>19||Math.abs(r.first.y-c.body.y)>19)continue;
+  const end=Math.min(r.L,out?r.parkOut+4:7);
+  for(let s=0;s<=end;s+=1.25){
+   const a=bodyAt(r,s);
+   if(overlaps(a,c.body,.33))return false;
+   if(leaving||out&&c.v>0){
+    const stop=Math.min(q.L,leaving?q.parkOut+4:c.s+Math.min(15,c.v*2+2));
+    for(let k=c.s+.9;k<=stop;k+=1.25)if(overlaps(a,bodyAt(q,k),.24))return false
+   }
+  }
+ }
+ return true
+}
+// Local broad phase. The 29 m follow test fits in the 3x3 neighbourhood.
+function indexTraffic(d){
+ if(d.cars.length<32){for(const c of d.cars)c.near=null;return}
+ const cells=new Map();
+ for(const [i,c] of d.cars.entries()){
+  const key=Math.floor(c.body.x/32)*1048576+Math.floor(c.body.y/32);
+  c.cell=key;c.order=i;
+  if(!cells.has(key))cells.set(key,[]);
+  cells.get(key).push(c)
+ }
+ for(const [key,cell] of cells){
+  const around=[];
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const v=cells.get(key+i*1048576+j);
+   if(v)around.push(...v)
+  }
+  around.sort((a,b)=>a.order-b.order);
+  for(const c of cell)c.near=around
+ }
+}
+// Order simultaneous lane swaps before the two centre lines converge.
+function weaveLimit(c,t,u,w){
+ if(!u.e.change||!w.e.change||u.e.road!==w.e.road||u.e.d!==w.e.d||u.e.link?.i===w.e.link?.i)return Infinity;
+ const dx=t.body.x-c.body.x,dy=t.body.y-c.body.y;
+ const forward=dx*c.body.u+dy*c.body.v;
+ if(Math.abs(forward)>11)return Infinity;
+ const h=forward-t.gap;
+ const gap=(u.end-c.s)-(w.end-t.s);
+ const sameEnd=Math.abs(u.e.s1-w.e.s1)<.001;
+ const diff=sameEnd?gap:dx*(c.body.u+t.body.u)*.5+dy*(c.body.v+t.body.v)*.5;
+ if(diff<0||diff===0&&c.id<t.id)return Infinity;
+ const side=Math.abs(dx*c.body.v-dy*c.body.u);
+ if(side>5.4)return Infinity;
+ if(side>2.4){
+  const s=Math.min(12,u.end-c.s,w.end-t.s);
+  const a=bodyAt(c.r,c.s+s),b=bodyAt(t.r,t.s+s);
+  if(Math.abs((b.x-a.x)*a.v-(b.y-a.y)*a.u)>side-.06)return Infinity
+ }
+ return Math.max(0,h)
+}
+// Protect street-side parking curves from opposing traffic. The yielding
+// vehicle stops outside the swept turn, not alongside its widest point.
+function kerbLimit(c,t){
+ const r=t.r;
+ if(!r.arrive||r.arrive.port.g.park?.pocket||r.arrive.port.lot||r.parkIn-t.s>5||t.parkTicks||t.body.u*c.body.u+t.body.v*c.body.v>-.25)return Infinity;
+ const a=c.body,b=t.body,h=(b.x-a.x)*a.u+(b.y-a.y)*a.v;
+ if(h<=0||h>20||Math.abs((b.x-a.x)*a.v-(b.y-a.y)*a.u)>4.8)return Infinity;
+ if(c.section.e.road!==r.arrive.port.g)return Infinity;
+ for(let s=c.s;s<=Math.min(c.s+h+3,c.r.L);s+=.85){
+  const p=bodyAt(c.r,s);
+  for(let k=Math.max(r.parkIn,t.s);k<r.L;k+=.7)if(overlaps(p,bodyAt(r,k),.24))return Math.max(0,s-c.s-1.4)
+ }
+ return Infinity
+}
+// Rebuild the wait graph from stationary, current constraints. Ignore
+// downstream tails, red lights, timed bus dwells and intentional stops.
+function waitCycles(d){
+ const stopped=new Map(),links=new Map(),groups=[];
+ for(const c of d.cars)if(c.still>=30&&!c.parkTicks&&!c.retreat&&!(c.pauseUntil>d.clock)&&
+  c.reason!=='Kırmızı ışık'&&c.reason!=='DUR'&&c.blockedBy)stopped.set(c.id,c);
+ for(const c of stopped.values()){
+  const edges=[],q=stopped.get(c.blockedBy);
+  if(q)edges.push(q);
+  if(c.reason==='Güvenlik aralığı'){
+   const ahead=bodyAt(c.r,Math.min(c.s+.17,c.r.L));
+   for(const t of c.near||d.cars)if(t!==c&&t!==q&&stopped.has(t.id)&&overlaps(ahead,t.body,.06))edges.push(t)
+  }
+  links.set(c,edges)
+ }
+ let serial=0;
+ const mark=new Map(),low=new Map(),pending=new Set(),stack=[];
+ function visit(c){
+  mark.set(c,++serial);low.set(c,serial);pending.add(c);stack.push(c);
+  for(const t of links.get(c)){
+   if(!mark.has(t)){visit(t);low.set(c,Math.min(low.get(c),low.get(t)))}
+   else if(pending.has(t))low.set(c,Math.min(low.get(c),mark.get(t)))
+  }
+  if(low.get(c)!==mark.get(c))return;
+  const part=[];let v;
+  do{v=stack.pop();pending.delete(v);part.push(v)}while(v!==c);
+  if(part.length>1)groups.push(part)
+ }
+ for(const c of stopped.values())if(!mark.has(c))visit(c);
+ return groups
+}
+function atRest(d,p){
+ for(const a of d.parking.spaces)if(a.car){
+  const {p:q,u,port}=a.slot;
+  if(overlaps(p,{x:q[0]*d.px,y:q[1]*d.px,u:u[0],v:u[1],level:port.g.o.level},.09))return false
+ }
+ return true
+}
+// Escape on the right shoulder only if the entire detour and rejoin fit.
+// Never tunnel across a gate, a kerb, a median or occupied parking.
+function tryShoulder(d,c){
+ const r=c.r,g=c.section.e.road;
+ if(c.reason!=='Güvenlik aralığı'||!g||c.bus||r.pass||c.section.e.change||c.s<r.parkOut||c.s+16>Math.min(r.L,r.parkIn,c.r.gates[c.idx]?.line??Infinity))return false;
+ const from=c.s,to=from+16;
+ if(roadSection(r,to).e.road!==g)return false;
+ for(const dx of [.65,1.25,2]){
+  const pts=[];
+  for(let k=0;k<=40;k++){
+   const a=bodyAt(r,from+k*.4);
+   pts.push(along(a.p,[-a.v,a.u],dx*easeRoad(Math.min(1,k/13,(40-k)/13))/d.px))
+  }
+  const trial={...r,original:r,pass:{way:makePath(pts),from,to}};
+  let ok=true;
+  for(let k=0;k<=40;k++){
+   const b=bodyAt(trial,from+k*.4);
+   if(!d.net.clear(b.p,[b.u,b.v],b.level)||!atRest(d,b)||d.cars.some(t=>c!==t&&overlaps(t.body,b,.12))){ok=false;break}
+  }
+  if(ok){c.r=trial;c.planTick=-1;return true}
+ }
+ return false
+}
+// Try an alternate legal branch from this same lane. Keep the destination,
+// parking claim and every edge up to the unentered gate unchanged.
+function redirect(d,c){
+ const r=c.r,g=r.gates[c.idx];
+ if(!g||g.line<c.s-.01||c.bus||c.permit||c.street||r.pass||c.redirected||g.e.a.out.length<2)return false;
+ const k=r.sections.findIndex(h=>h.e===g.e&&h.start===g.enter);
+ if(k<0)return false;
+ const prefix=r.sections.slice(0,k).map(h=>h.e),tail=last(r.sections).e;
+ const dest=r.arrive?tail.a:tail.b,source=g.e.a;
+ const closed=new Set(prefix.map(e=>e.a)),jam=new Set(d.cars.filter(q=>q.still>=50).map(q=>q.section.e));
+ const {heap,push,pop}=lanePriorityQueue(),best=new Map([[source,0]]),prev=new Map();
+ push(source,0);
+ while(heap.length){
+  const [v,t]=pop();
+  if(v===dest)break;
+  if(t>best.get(v))continue;
+  for(const e of v.out){
+   if(e===g.e||closed.has(e.b)||jam.has(e)||e.move?.j===g.e.move.j&&v!==source)continue;
+   const cost=t+e.cost;
+   if(cost>150+(r.L-c.s)/8||cost>=(best.get(e.b)??Infinity))continue;
+   best.set(e.b,cost);prev.set(e.b,e);push(e.b,cost)
+  }
+ }
+ if(!prev.has(dest))return false;
+ const path=[];
+ for(let v=dest;v!==source;){const e=prev.get(v);path.push(e);v=e.a}
+ const route=prefix.concat(path.reverse(),r.arrive?[tail]:[]);
+ const n=itinerary(d.net,r.origin,{route,target:r.target,leave:r.leave,arrive:r.arrive,walk:r.walk});
+ const next=n.gates[c.idx];
+ if(!next||next.e.move.j!==g.e.move.j||next.line<c.s-.01||dist(bodyAt(n,c.s).p,c.body.p)*d.px>.01||n.streets.some(t=>t.line<c.s-.01&&t.exit>c.s))return false;
+ const profile=driver(d,{id:c.id,r:n,v:0});
+ Object.assign(c,{r:n,events:profile.events,section:roadSection(n,c.s),stopped:0,ready:null,rollLine:null,redirected:true,planTick:-1,blockedBy:0});
+ d.stats.reroutes++;return true
+}
+// Test the previously travelled path backwards. Followers move first.
+// Never cross a released gate, reverse through a parking slot or move
+// another car just because a timer expired.
+function backPlan(d,c,distance,plan=new Map()){
+ const target=c.s-distance,r=c.r;
+ const floor=Math.max(r.parkOut||0,(r.gates[c.idx-1]?.leave??-3)+2.6,c.street?.line??0);
+ if(c.bus||c.parkTicks||c.v>.1||c.retreat||plan.has(c)||plan.size>=5||target<floor||
+   r.pass||c.s>=r.parkIn||c.reason==='Kırmızı ışık')return false;
+ plan.set(c,target);
+ for(let s=c.s;s>target;){
+  s=Math.max(target,s-.2);
+  const b=bodyAt(r,s);
+  if(!atRest(d,b))return false;
+  for(const q of c.near||d.cars){
+   if(q===c||!overlaps(b,q.body,.06))continue;
+   if(!plan.has(q)){
+    if(q.still<20||b.u*q.body.u+b.v*q.body.v<.85||(q.body.x-b.x)*b.u+(q.body.y-b.y)*b.v>0)return false;
+    if(!backPlan(d,q,s-target+.85,plan))return false
+   }
+   if(overlaps(b,bodyAt(q.r,plan.get(q)),.06))return false
+  }
+ }
+ return true
+}
+function releaseQueue(d,group){
+ let best=null;
+ for(const c of group){
+  const winner=group.find(t=>t.blockedBy===c.id);
+  if(!winner||winner.reason!=='Güvenlik aralığı'&&winner.reason!=='Çıkış dolu'||c.reverseAfter>d.clock)continue;
+  for(const gap of [1.2,2.5,4,5.7,8]){
+   const plan=new Map();
+   if(!backPlan(d,c,gap,plan))continue;
+   const back=bodyAt(c.r,plan.get(c));
+   let safe=true;
+   for(let s=winner.s+.2;s<=Math.min(winner.r.L,winner.s+6);s+=.25){
+    const a=bodyAt(winner.r,s);
+    if(overlaps(a,back,.1)){safe=false;break}
+   }
+   if(!safe)continue;
+   const cost=plan.size*5+gap+(c.permit?3:0)+(c.street?2:0);
+   if(!best||cost<best.cost)best={cost,plan,winner};
+   break
+  }
+ }
+ if(!best)return false;
+ const {plan,winner}=best;
+ let next=null;
+ for(const [c,target] of [...plan].reverse()){
+  c.reverseAfter=d.clock+600;c.retreat={target,next,winner:winner.id,until:d.clock+170,origin:c.s};next=c;
+  if(c.permit&&c.s<=(c.r.gates[c.idx]?.line??-1)+.01){c.permit=false;c.granted=0}
+ }
+ d.stats.backups++;return true
+}
+function backing(d,c){
+ const p=c.retreat;
+ if(!p)return false;
+ if(d.clock>=p.until||p.end&&d.clock>=p.end){c.retreat=null;return false}
+ let s=c.s;
+ if(!p.next?.retreat||p.next.retreat.end)s=Math.max(p.target,c.s-.115);
+ if(s<=p.target+.001)p.end??=d.clock+38;
+ c.nextS=s;c.nextV=s<c.s?(c.s-s)*10:0;
+ c.nextBody=bodyAt(c.r,s);c.blockedBy=0;c.reason=s<c.s?'Geri çekiliyor':'Geçiş alanı açıyor';
+ return true
+}
+function resolveGridlock(d){
+ if(d.clock%10)return;
+ const now=new Map();
+ for(const a of waitCycles(d)){
+  a.sort((c,t)=>c.id-t.id);
+  const key=a.map(c=>c.id).join(',');
+  const rec=d.cycles?.get(key)||d.resolving?.get(key)||{since:d.clock,attempt:0};
+  now.set(key,rec);
+  const age=d.clock-rec.since;
+  if(age<30||d.clock<rec.attempt)continue;
+  if(!rec.attempt)d.stats.cycles++;
+  rec.attempt=d.clock+40;
+  
+  for(const c of a)if(c.reason==='Öndeki araç')c.closeUntil=d.clock+80;
+  for(const c of a){
+   const g=c.r.gates[c.idx];
+   if(c.permit&&g&&c.s<=g.line+.01||c.street&&c.s<=c.street.line+.01&&c.s>0){
+    if(g&&c.s<=g.line+.01){c.permit=false;c.granted=0;c.ready=null}
+    if(c.street&&c.s<=c.street.line+.01)c.street=null;
+    c.yieldUntil=d.clock+28;break
+   }
+  }
+  if(age<70)continue;
+  if(a.some(c=>redirect(d,c)))continue;
+  if(a.some(c=>tryShoulder(d,c)))continue;
+  if(!releaseQueue(d,a)&&!rec.stalled){rec.stalled=true;d.stats.stalled++}
+ }
+ if(d.cycles)for(const [key,rec] of d.cycles)if(rec.attempt&&!now.has(key))d.resolving.set(key,rec);
+ d.resolving??=new Map();
+ for(const [key,rec] of d.resolving){
+  const ids=key.split(',').map(Number);
+  if(now.has(key)){d.resolving.delete(key);continue}
+  if(!d.cars.some(c=>ids.includes(c.id)&&(c.still>0||c.retreat))){d.stats.cleared++;d.resolving.delete(key)}
+  else if(d.clock-rec.since>600)d.resolving.delete(key)
+ }
+ d.cycles=now
+}
+// Apply back pressure only to journeys feeding a saturated junction.
+// Jobs stay in the original queue with their destination and parking claim.
+function pressure(d){
+ if(d.clock%10&&d.busy)return;
+ const counts=new Map(),busy=new Set();
+ if(d.cars.length<24){d.busy=busy;return}
+ for(const c of d.cars){
+  const h=c.r.gates[c.idx];
+  if(!h||c.still<30||h.line-c.s>65||c.pauseUntil>d.clock||h.e.lights)continue;
+  const j=h.e.move.j,n=(counts.get(j)||0)+1;
+  counts.set(j,n);
+  if(n>=5||c.still>=180)busy.add(j)
+ }
+ d.busy=busy
+}
