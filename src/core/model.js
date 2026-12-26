@@ -167,8 +167,9 @@ function undo(forward=false){
  changed();redraw(false)
 }
 function setStatus(s,warn=false){$('state').textContent=s;$('state').classList.toggle('unsaved',warn)}
+const appTitle=document.title.replace(/ · Şehir planı$/,'');
 function buttons(){
- $('docTitle').textContent=doc.name;document.title=doc.name+' · Kent Atölyesi 3.0 · Beta 6';
+ $('docTitle').textContent=doc.name;document.title=doc.name+' · '+appTitle;
  for(let [k,disabled] of Object.entries({undo:!undoList.length&&!pts.length,redo:!redoList.length||!!pts.length,photo:!doc.src})){document.querySelector('[data-act="'+k+'"]').disabled=disabled}
  for(let [k,on] of Object.entries({photo:photoMode,plan:!photoMode,grid:doc.grid,snap:doc.snap,properties:tab==='properties',layers:tab==='layers'}))document.querySelector('[data-act="'+k+'"]').classList.toggle('on',on);
  all('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===(tool==='road'&&defaults.road.service?'service':tool)))
