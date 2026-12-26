@@ -1,8 +1,16 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-681) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-682) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 6.8.2
+
+- Birden fazla kapılı otoparklarda, kısa bağlantı yoluna dönüş izni verilmeden önce içerideki ortak geçit kontrol edilir. Bekleme döngüsü denetimi, diğer kapıda geçidi tutan aracı da izler.
+- Öndeki araç ortak geçidi boşalttığında sonraki aracın park yolu da kontrol edilir. Kalan manevralar çakışmıyorsa aynı giriş tekrar kullanılabilir. Giriş seçimi yolda olan araçları da hesaba katar.
+- Yol bölündüğünde veya yeni kol eklendiğinde, eski ve yeni kolların çoğunluğu ve en az üç kol eşleşiyorsa trafik ışığı korunur. Değişen kavşaktaki dönüş payları yeniden hesaplanır.
+- İki kavşak arasında bir araç için ayrılan kısa geçişe bina veya POI kaynaklı yeni araçlar geçiş boşaldığında katılır.
+- İki yakın kavşak arasında geri dönecek araç, ilk kavşağa girmeden dönüş yönündeki çıkışta boşluk arar. Bu boşluğu manevraya kadar korur. Her iki kavşaktaki geçiş kuralları uygulanır.
 
 ## v3.0 Beta 6.8.1
 
