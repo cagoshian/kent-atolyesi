@@ -4,6 +4,15 @@
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
 
+## v3.0 Beta 6.9
+
+- **`stopBack` sıkılaştırması:** Geriye çekme payı `.12 m` çakışma / `.35 m` tampon ve en fazla `lenCar * 1.15` (`~4.89 m`) ile sınırlandı.
+
+## v3.0 Beta 6.8.4
+
+- **Otoparklarda tam eşzamanlı hareket:** Otoparka giren bir araç giriş ağzını (`spacing`) boşalttıktan sonra içeride park ederken arkadaki araçlar artık kapıda bekletilmez; tüm araçlar içeride eşzamanlı hareket edip park edebilir.
+- **Ana yol düz geçiş akışı:** 3 kollu `tee` kavşaklarında `service: true` tali kollar `DUR`/`YOL VER` ile katılırken öncelikli ana yol düz geçişleri kesintisiz (`continuous`) çalışır; `Çıkış dolu` ve servis çıkış rezervasyon gecikmeleri azaltıldı.
+
 ## v3.0 Beta 6.8.3
 
 - Varsayılan olarak araç yolculuklarının %25'i varışta park yeri arar. Yürüme mesafesinde boş otopark veya park cebi varsa ikisi aynı öncelikle değerlendirilir; ikisi de yoksa yol kenarı park yeri kullanılır.

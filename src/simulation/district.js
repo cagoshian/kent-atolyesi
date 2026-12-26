@@ -211,9 +211,9 @@ function regionNetwork(view,cfg){
     // Both sibling sweeps were tested against the other waiting body at the line.
     if(v.branch&&v.branch.channel.lane===e.channel?.lane&&v!==e.a)continue;
     let wait=0;
-    for(const {u,b} of row)if(sweep.some(a=>overlaps(a,b,.35)))wait=Math.max(wait,u+.85);
+    for(const {u,b} of row)if(sweep.some(a=>overlaps(a,b,.12)))wait=Math.max(wait,u+.35);
     if(wait>0&&(v!==e.a||wait>5.8)){
-     v.stopBack=Math.max(v.stopBack||0,wait);
+     v.stopBack=Math.max(v.stopBack||0,Math.min(wait,lenCar*1.15));
      for(const other of list)if(other.a===v){e.hit.add(other);other.hit.add(e)}
     }
    }
@@ -596,7 +596,7 @@ function regionalPermits(d){
     if(!blocked&&part.e.move.a.g.o.service&&!part.e.move.b.g.o.service){
      for(const q of part.e.hit){
       if(!q.continuous||q.a===part.e.a)continue;
-      const other=d.cars.find(t=>t!==c&&t.section?.e===q&&t.s<t.section.end+2||t!==c&&t.r.sections.some(sec=>sec.e===q&&t.s>=sec.start-Math.max(18,t.v*3.2)&&t.s<sec.end+2));
+      const other=d.cars.find(t=>t!==c&&(t.section?.e===q&&t.s<t.section.end+2||t.r.sections.some(sec=>sec.e===q&&t.s>=sec.start-Math.max(18,t.v*3.2)&&t.s<sec.end+2&&!(t.v<.35&&t.s<sec.start-2))));
       if(other){blocked=other;break}
      }
     }

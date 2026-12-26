@@ -353,25 +353,14 @@ function canPullOut(d,r){
  }
  return true
 }
-// Two entries can share a gate once the first rear bumper has cleared
-// the last common part of the paths. Cache distance, never occupancy.
+// Hold at the gate only while the car ahead is still clearing the gate throat.
+// Once inside, cars circulate and park concurrently using in-lot car-following
+// and preventContact instead of locking the entire shared aisle at the entrance.
 function lotEntryConflict(r,front){
  const other=front.r;
  if(r.arrive.port.lot!==other.arrive.port.lot)return false;
- if(front.s<other.parkIn+spacing)return aisleOverlap(r.arrive,other.arrive,r.px);
- const limits=r.lotClearance??=new WeakMap();
- if(!limits.has(other)){
-  let lastHit=-Infinity;
-  const approach=parkingSweep(r),ahead=parkingSweep(other);
-  for(let i=ahead.length-1;i>=0;i--){
-   const q=ahead[i];
-   if(approach.some(p=>overlaps(q.body,p.body,.55))){
-    lastHit=q.s+.5;break
-   }
-  }
-  limits.set(other,lastHit)
- }
- return front.s<=limits.get(other)
+ if(r.arrive.port===other.arrive.port)return front.s<other.parkIn+spacing;
+ return front.s<other.parkIn+spacing&&aisleOverlap(r.arrive,other.arrive,r.px)
 }
 function parkingAccess(d){
  const locks=d.parking.used;locks.clear();
@@ -394,7 +383,7 @@ function parkingAccess(d){
  const active=[],blocked=d.parking.blocked??=new Map();
  blocked.clear();
  for(const c of d.cars){
-  if(inLotExit(c,d.px))active.push({path:c.r.leave,c});
+  if(inLotExit(c,d.px)&&!(c.r.leave.port.door?.terminal&&c.v<.25&&c.s>=c.r.parkOut-8))active.push({path:c.r.leave,c});
   if(c.r.arrive?.port.lot&&c.s>=c.r.parkIn)active.push({path:c.r.arrive,c,inside:true})
  }
  const requests=[...locks.entries()].filter(([t,c])=>c.r.arrive?.port===t&&c.s<c.r.parkIn);
