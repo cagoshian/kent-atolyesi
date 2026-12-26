@@ -1,8 +1,14 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-67) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-68) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 6.8
+
+- Asfalt dolgusu iki yolun ortak köşelerine tutunduğunda her kenar kendi yönüne ve şekline göre eşleştirilir. Düz kenarın karşıdaki kavise yapışıp dolguyu yok etmesi düzeltildi.
+- Otomatik hizalama sınırı kendi üzerine katlarsa, yönünü ters çevirirse veya alanın yarısından fazlasını kaybettirirse çizilen sınır korunur. Geçersiz eşleşmeler yol çizgilerini kesmez.
+- Mevcut projelerdeki dolgular, kayıtlı kontrol noktaları değiştirilmeden yeniden hesaplanır. Harita, SVG çıktısı ve simülasyon aynı asfalt sınırını kullanır.
 
 ## v3.0 Beta 6.7
 
