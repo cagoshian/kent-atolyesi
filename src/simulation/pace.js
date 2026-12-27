@@ -12,7 +12,7 @@ function forecast(c,tick,end){
  for(let i=1;i<=70&&s<end;i++){
   const next=desiredV(c,s,v,2,true);
   s+=.1*(v+next);v=next;
-  out.push(bodyAt(r,Math.min(r.L,s)))
+  out.push({...bodyAt(r,Math.min(r.L,s)),s})
  }
  c.planTick=tick;c.planEnd=end;c.pred=out;
  return out

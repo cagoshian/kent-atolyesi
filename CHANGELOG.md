@@ -1,8 +1,19 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-7) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-71) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.1
+
+- Yakın kavşaklar arasında bir aracın tamamı güvenle bekleyebiliyorsa ilk kavşak bağımsız geçilebiliyor. Araç arkadaki kavşağı veya önündeki çapraz trafiği kapatacaksa bağlı geçiş izni korunuyor.
+- Birbirine bağlı kavşaklarda araç, ilerideki durma çizgisine kalan yeşil sürede ulaşamayacaksa ilk kavşağın dışında bekliyor. Işık süreleri değişmedi.
+- Kavşaklarda ve otopark koridorlarında araçların aynı alanı hangi aralıkta kullanacağı hesaplanıyor. Geçiş sırası belirlenirken bekleme süresi de hesaba katılıyor.
+- Tek ve çok kapılı otoparkların sıraları ile geçitleri otomatik olarak iç yol ağına dönüştürülüyor. Yeterince geniş koridorlarda karşılıklı trafik, ayrı sıralarda eşzamanlı manevra mümkün.
+- Park yeri ayırma, girişten içeriye sığma ve park yerinden geri çıkma ayrı ayrı denetleniyor. Ortak çıkışa giden araçlardan biri beklerken başka bir sıradaki araç yolu açıksa çıkabiliyor.
+- Tek araç genişliğindeki servis yolu izni, kapının içindeki park sırasını gereksiz yere kapatmıyor. Kapı yakınında park eden bir aracın manevrası çıkışla kesişiyorsa karşı yöndeki araç bu bölümün boşalmasını bekliyor.
+- Yol kenarına yanaşan araçların yanında şerit değiştiren araçlar, öndeki aracın arka köşesinin dönüş boyunca kaplayacağı alanı hesaba katıyor.
+- Proje kayıt biçimi ve park tercih oranı değişmedi. Eski haritalarda koridorlar yeniden hesaplanıyor.
 
 ## v3.0 Beta 7
 

@@ -58,7 +58,7 @@ function linkAisles(lot,doors){
   if(!keep.length){r.error='Bu geçide yer açıldığında park yeri kalmıyor.';r.use='off';continue}
   lot.slots=keep;r.join=q;extras.push(r)
  }
- if(!extras.length)return;
+
  const ax=[lot.n[1],-lot.n[0]],ay=lot.n;
  const nodes=new Map(),runs=[new Map(),new Map()];
  const key=x=>Math.round(x*px*10000);
@@ -93,8 +93,14 @@ function linkAisles(lot,doors){
    }
   }
  }
- for(const r of extras){
-  const v=vertex(r.join),queue=lanePriorityQueue(),prev=new Map(),cost=new Map([[v,0]]);
+ // The primary gate and every secondary gate share one private road
+ // graph. Slot mouths split edges for routing but are not intersections.
+ // Keep the graph separate from the public lane tree (no through trips).
+ const primary=lot.door?[lot.door]:[];
+ const entrances=new Set(extras.map(r=>vertex(r.join)));
+ lot.aisles={nodes:[...nodes.values()],junctions:[...nodes.values()].filter(v=>v.out.length>2||entrances.has(v))};
+ for(const r of [...primary,...extras]){
+  const v=vertex(r.join||root),queue=lanePriorityQueue(),prev=new Map(),cost=new Map([[v,0]]);
   queue.push(v,0);
   while(queue.heap.length){
    const [a,d]=queue.pop();if(d!==cost.get(a))continue;
@@ -115,7 +121,7 @@ function linkAisles(lot,doors){
    paths.set(a,ps.reverse())
   }
   if(!paths.size){r.use='off';r.error='Bu kapıdan park sıralarına ulaşılamıyor.'}
-  else lot.lines.push([r.gate,r.join])
+  else if(r.join)lot.lines.push([r.gate,r.join])
  }
 }
 function lotRouteLength(door,via,px){

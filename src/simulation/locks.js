@@ -2,10 +2,20 @@
 // Project the envelope of each row, including departures inside the row.
 function streetPlan(r){
  const parts=[];
- for(const {e,start,end} of r.sections){
-  const g=e.road||(e.parking&&(start===0?r.leave:r.arrive)?.port.g);
+ for(const section of r.sections){
+  const {e}=section;
+  let {start,end}=section;
+  const leaving=start===0,port=e.parking&&(leaving?r.leave:r.arrive)?.port;
+  const g=e.road||port?.g;
   if(!g?.park?.pocket&&!g?.singleTrack)continue;
-  const dir=e.d||(start===0?r.leave:r.arrive).port.d;
+  // The public single track ends at the gate, not in the stall.
+  // A terminal reverses the road direction on departure. Clip the
+  // private route before joining consecutive intervals on that road.
+  if(port?.lot){
+   if(leaving)start=r.outbound.gate;
+   else end=r.inbound.gate
+  }
+  const dir=e.d||(leaving&&port.door?.terminal?-port.d:port.d);
   const a=transitionProject(g,posAt(r.way,start/r.px)).s,b=transitionProject(g,posAt(r.way,end/r.px)).s;
   const p=last(parts);
   if(p?.g===g&&p.dir===dir&&p.end===start){p.b=b;p.end=end}
@@ -16,9 +26,15 @@ function streetPlan(r){
   if(g.singleTrack){
    // Take the track before entering its junction. Both directions
    // share the same key, including departures at a building.
-   const gate=r.gates.find(h=>Math.abs(h.leave-start)<.01);
-   const line=gate?gate.line:Math.max(0,start-3);
-   r.streets.push({g,keys:[g],dir,line,exit:Math.min(r.L,end+2.4),rank:1});
+   const idx=r.gates.findIndex(h=>Math.abs(h.leave-start)<.01);
+   const gate=idx<0?null:r.gates.find(h=>h.last>=idx);
+   const path=r.outbound;
+   // Stop on the inside far enough from the transition back to two
+   // lanes. The arriving driver needs a full car length beyond the gate.
+   const wait=path&&start===path.gate?aisleStop(path,start-spacing-2.4):Math.max(0,start-3);
+   const line=gate?gate.line:wait;
+   const tail=r.inbound&&end===r.inbound.gate?r.len*.5+minSpace:2.4;
+   r.streets.push({g,keys:[g],dir,line,exit:Math.min(r.L,end+tail),rank:1});
    continue
   }
   const rows=parkingRows(g),px=r.px;
@@ -53,6 +69,26 @@ function streetBlock(d,r,t,c){
  for(const q of d.cars){
   if(q===c)continue;
   const v=q.street;
+  // An arrival may have released the road but still be swinging across
+  // the exit lane to reach a stall near the gate. The departing car is
+  // already at its holding point. Do not grant it the track through that arc.
+  const aOut=r.outbound,bIn=q.r.inbound;
+  if(aOut&&bIn&&t.g.singleTrack&&t.g===aOut.port.g&&aOut.lot===bIn.lot&&
+     q.s>=bIn.from&&(!c||c.s<aOut.gate)){
+   const spans=aisleConflicts(r,aOut,q.r,bIn);
+   if(spans.some(z=>z.a.to>=t.line&&z.b.from<=bIn.landing+spacing&&q.s<=z.b.to+.42))return q
+  }
+  // Also check the other end before admitting a car from the street.
+  // A near stall can sweep across the inside holding line. Once a
+  // departure is past the last safe point for that particular turn,
+  // it must clear first, even if it has not obtained the track yet.
+  const aIn=r.inbound,bOut=q.r.outbound;
+  if(aIn&&bOut&&t.g.singleTrack&&t.g===aIn.port.g&&t.g===bOut.port.g&&
+     aIn.lot===bOut.lot&&q.s<bOut.gate){
+   const spans=aisleConflicts(r,aIn,q.r,bOut);
+   if(spans.some(z=>z.a.from<=aIn.landing+.6&&q.s>aisleStop(bOut,z.b.from)+.01&&
+      q.s<=z.b.to+.42))return q
+  }
   // A follower must not hold an exclusive resource in front of its leader.
   if(c&&t.line>c.s+.15){
    const a=c.body,b=q.body,x=b.x-a.x,y=b.y-a.y,h=x*a.u+y*a.v;
@@ -156,6 +192,22 @@ function indexTraffic(d){
   around.sort((a,b)=>a.order-b.order);
   for(const c of cell)c.near=around
  }
+}
+// A lane change can close the lateral gap before the follower sees the
+// other car on its heading. Protect the space for the leading car's tail
+// through the bend, even when only one of the two is changing lanes.
+function mergingFollowLimit(c,t,u,w){
+ if(!u.e.road||u.e.road!==w.e.road||u.e.d!==w.e.d)return Infinity;
+ const a=c.body,b=t.body,dx=b.x-a.x,dy=b.y-a.y;
+ if(dx*dx+dy*dy>100||a.u*b.u+a.v*b.v<.72)return Infinity;
+ const ahead=(dx*(a.u+b.u)+dy*(a.v+b.v))*.5;
+ if(ahead<0||!ahead&&c.id<t.id||ahead>c.gap+1.2)return Infinity;
+ const depth=Math.min(5,u.end-c.s,w.end-t.s);
+ for(let step=.3;step<=depth;step+=.45){
+  if(overlaps(bodyAt(c.r,c.s+step),bodyAt(t.r,t.s+step),.3))
+   return Math.max(0,ahead-c.gap)
+ }
+ return Infinity
 }
 // Order simultaneous lane swaps before the two centre lines converge.
 function weaveLimit(c,t,u,w){

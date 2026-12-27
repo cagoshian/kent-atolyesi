@@ -1,22 +1,28 @@
 // Distances along the manoeuvre are in metres, measured at the vehicle
 // centre. Each direction of a pair has its own entry and release distance.
 // A common approach is a queue, not an independent crossing stream.
-function conflictSpan(a,b){
- let first=Infinity,last=-Infinity,otherFirst=Infinity,otherLast=-Infinity;
- for(const p of a)for(const q of b){
-  if(!overlaps(p,q,.32))continue;
-  first=Math.min(first,p.s);last=Math.max(last,p.s);
-  otherFirst=Math.min(otherFirst,q.s);otherLast=Math.max(otherLast,q.s)
+// A public turn reserves one continuous range. Two long aisle paths
+// can meet again after a stretch of independent travel.
+function sweepConflicts(left,right,ignore=null,split=Infinity){
+ const pairs=[];
+ let part;
+ for(const p of left)for(const t of right){
+  if(!overlaps(p,t,.32)||ignore?.(p,t))continue;
+  if(!part||p.s-part.a.to>split){
+   part={a:{from:p.s,to:p.s},b:{from:t.s,to:t.s}};pairs.push(part)
+  }
+  part.a.to=p.s;
+  part.b.from=Math.min(part.b.from,t.s);
+  part.b.to=Math.max(part.b.to,t.s)
  }
- return first===Infinity?null:[[first,last],[otherFirst,otherLast]]
+ return pairs
 }
 function connectMovements(e,q){
- const ranges=conflictSpan(e.sweep,q.sweep);
+ const [ranges]=sweepConflicts(e.sweep,q.sweep);
  if(!ranges&&q.a!==e.a&&q.b!==e.b)return;
  e.hit.add(q);q.hit.add(e);
  if(!ranges)return;
- const [[from,to],[start,end]]=ranges;
- e.zones.set(q,{from,to});q.zones.set(e,{from:start,to:end})
+ e.zones.set(q,ranges.a);q.zones.set(e,ranges.b)
 }
 // Find parking-length refuges before/between physical conflicts. Each span
 // already includes both vehicle bodies. Add a full sampling step at both
@@ -26,7 +32,7 @@ function safeStops(spans,L,len){
  let previous=-Infinity;
  for(const z of spans.sort((a,b)=>a.from-b.from)){
   const s=z.from-pad;
-  if(s>len*.5+minSpace*.5&&s-previous>len+minSpace&&s<L-len*.5)result.push(s);
+  if(s>len*.5+minSpace*.5&&s>previous&&s<L-len*.5)result.push(s);
   previous=Math.max(previous,z.to+pad)
  }
  return result
@@ -54,6 +60,34 @@ function accessGate(e,start,end,len){
  const line=Math.max(0,start-Math.max(e.a.stopBack||0,lenCar/2+.55)-(len-lenCar)*.5);
  return {e,enter:start,leave:end,line,control:e.control,mustStop:e.control==='stop'}
 }
+// A downstream turn pocket can begin before its nominal node. Split a
+// chain only if the *actual* route fits past the upstream tail and before
+// the first independent sweep, including the neighbouring approach scan.
+// This is itinerary geometry. Per-driver advances stay on the driver.
+function stageConnections(r){
+ const gates=r.gates,tail=r.len*.5+minSpace;
+ if(r.len>lenCar)return;
+ for(let i=1;i<gates.length;i++){
+  const prev=gates[i-1],g=gates[i],e=g.e;
+  if(!prev.e.b.out.some(q=>q.b===e.a)||g.line>=prev.leave+tail||prev.e.release>2.4||prev.e.move.j===e.move.j||
+     gates[i+1]?.e.move.j===prev.e.move.j||gates[i-2]?.e.move.j===e.move.j||
+     !movableLine(e.move,g.control,e.lights)||e.a.stopBack||e.hit.has(e)||e.continuous)continue;
+  let first=Math.min(e.L-tail,e.approachLimit??Infinity);
+  for(const q of e.hit)if(q.a!==e.a)first=Math.min(first,e.zones.get(q)?.from??0);
+  // Hold just far enough forward to clear the previous junction.
+  // An empty pocket is not permission to queue through the whole turn.
+  const last=Math.min(g.enter+first-.9,(gates[i+1]?.line??Infinity)-tail);
+  const clear=Math.max(g.enter,prev.leave+tail+.1);
+  const past=[...prev.e.hit].filter(q=>q.a!==prev.e.a);
+  const ahead=[...e.hit].filter(q=>q.a!==e.a);
+  for(let at=clear;at<=last;at=Math.min(last,at+.25)){
+   const landing=bodyAt(r,at);
+   const intrudes=q=>q.sweep.some(b=>overlaps(landing,b,.48));
+   if(!past.some(intrudes)&&!ahead.some(intrudes)){g.stage=true;g.line=at;break}
+   if(at===last)break
+  }
+ }
+}
 function groupGates(gates,length){
  for(let k=gates.length-1;k>=0;k--){
   const g=gates[k],next=gates[k+1],back=gates[k+2];
@@ -71,7 +105,8 @@ function groupGates(gates,length){
  }
  for(const [i,g] of gates.entries()){
   if(g.linkedFrom||g.returning||g.returnGate||length>lenCar)continue;
-  g.refuges=g.e.refuges.map(s=>g.enter+s);
+  if(g.stage)continue;
+  g.refuges=g.e.refuges.map(s=>g.enter+s).filter(s=>s>g.line+.01);
   if(g.last!==i){
    // Only the protected prefix of the FIRST turn can be used while
    // waiting for the whole chain. Never advance into the short link.
@@ -85,6 +120,9 @@ function groupGates(gates,length){
 // conflict pairs found outside a manoeuvre, retain the whole reservation.
 function conflictHeld(c,g,t,h,limit=Infinity,otherLimit=Infinity){
  if(c===t)return false;
+ // The same incoming lane cannot be owned by a follower in front
+ // of the driver already at the fork.
+ if(g.e.a===h.e.a&&g.enter-c.s<h.enter-t.s-.05&&t.s<h.enter)return false;
  if(!g.e.hit.has(h.e)){
   if(!(c.bus||t.bus)||g.e===h.e)return false;
   // Only a bus can need extra clearance beyond the standard car sweep.
@@ -182,6 +220,7 @@ function wouldBlock(d,book,c,g){
    if(e.a!==h.e.a&&e.hit.has(h.e)){holds=true;break}
   }
   if(!holds&&!waitsOn(book,t,c))continue;
+  if(h?.e.a===g.e.a&&h.enter-t.s>g.enter-c.s&&book.waiting.get(t.id)?.includes(c.id))continue;
   if(pathOccupied(c,t,c.s,Math.min(c.r.L,end.leave+2.5)))return t
  }
  return null
@@ -219,11 +258,44 @@ function spawnReserved(d,r){
  return first&&first.line<spacing&&d.landings.links.has(first.e.a)||
   d.landings.out.some(p=>overlaps(p,r.first,.45))
 }
+// Earliest possible arrival under maximum acceleration. Never rely on
+// a delayed arrival (a driver may accelerate as soon as a queue clears).
+function earliestArrival(c,at){
+ const gap=Math.max(0,at-c.s),accel=c.accel*10;
+ return (Math.sqrt(c.v*c.v+2*accel*gap)-c.v)/accel
+}
+// Use one waiting clock for contenders from different nodes or aisles.
+// A committed movement always precedes this ordering.
+function requestOrder(a,b){
+ return b.rank-a.rank||a.since-b.since||a.c.id-b.c.id
+}
+function clearsBefore(d,c,until,t,from){
+ if(c.s>until)return true;
+ if(c.still||c.v<.8||c.wasFollowing||c.retreat||c.s<c.r.reverse||until>c.r.L||
+    c.aisleLimit<until||c.waitAt!=null&&c.waitAt<until)return false;
+ const eta=earliestArrival(t,from);
+ if(eta<.9)return false;
+ for(let i=c.idx;i<c.r.gates.length;i++){
+  const g=c.r.gates[i];
+  if(g.line>until)break;
+  if(g.line>=c.s&&(g.mustStop&&c.servedStop!==g||g.e.lights||!c.permit))return false
+ }
+ // Predict only the vehicle already moving, never extrapolate a stopped
+ // line or a queue. Leave a margin for both sampling and speed variations.
+ const path=forecast(c,d.clock,until);
+ return path.at(-1).s>=until&&.2*(path.length-1)+.85<eta
+}
+function differentWindows(d,c,g,t,h){
+ const a=g.e.zones.get(h.e),b=h.e.zones.get(g.e);
+ if(!a||!b||g.e.b===h.e.b||g.e.release>2.4||h.e.release>2.4||g.e.lights||h.e.lights)return false;
+ return clearsBefore(d,t,h.enter+b.to+.85,c,g.enter+a.from-.68)
+}
 // A car following a queue may slow down inside a junction. In that
 // case a free-running forecast would promise the crossing too early.
 function regionalGap(d,a,g,b,h){
  if(b.wasFollowing&&b.v<2||a.still>=3&&b.v<1)return false;
- if(!freeWindow(a,b,d.clock,Math.min(a.r.L,g.leave+g.e.release+3),Math.min(b.r.L,h.leave+h.e.release+3)))return false;
+ const separated=differentWindows(d,a,g,b,h);
+ if(!separated&&(!d.fast||!freeWindow(a,b,d.clock,Math.min(a.r.L,g.leave+g.e.release+3),Math.min(b.r.L,h.leave+h.e.release+3))))return false;
  const obstructed=(c,part)=>{
   const end=Math.min(c.r.L,part.leave+spacing,c.s+19);
   for(const u of d.cars){
@@ -247,11 +319,13 @@ function regionalExit(d,c,g,active){
  }
  const next=c.r.gates[g.last+1];
  if(owner&&Math.min(remaining,(next?.line??Infinity)-g.leave)<needed)return owner;
- const span=Math.min(remaining,needed+1.2);
+ const span=Math.min(remaining,needed+1.2,(next?.line??Infinity)-g.leave);
  const pos=bodyAt(c.r,g.leave+Math.min(2.45,remaining));
- const probes=[pos];
- for(let x=4.5;x<span;x+=2.4)probes.push(bodyAt(c.r,g.leave+x));
- probes.push(bodyAt(c.r,g.leave+span));
+ const probes=owner?[]:(g.receiving??=[]);
+ if(!probes.length){
+  for(let x=0;x<span;x+=.56)probes.push(bodyAt(c.r,g.leave+x));
+  probes.push(bodyAt(c.r,g.leave+span))
+ }
  for(const t of d.cars){
   if(t===c||Math.abs(pos.x-t.body.x)>span+7||Math.abs(pos.y-t.body.y)>span+7)continue;
   if(t.v>3.1&&!t.wasFollowing&&t.body.u*pos.u+t.body.v*pos.v>.6)continue;
@@ -259,15 +333,36 @@ function regionalExit(d,c,g,active){
  }
  return null
 }
+// A linked approach cannot store a vehicle at the second signal.
+// Enter only if there is still time to cross that line on this green.
+// Check the remaining phase, including intervening mandatory stops.
+function signalHold(d,c,i){
+ const h=c.r.gates[i];
+ if(!h.e.lights)return '';
+ if(redSignal(h.e.lights,h.e.move.a.arm,d.clock))return 'Kırmızı ışık';
+ if(i===c.idx||c.s>h.line+.02)return '';
+ const rem=greenTicks-d.clock%slotTicks;
+ const forecastEnd=h.line+.03;
+ const path=forecast(c,d.clock,forecastEnd);
+ let ticks=2*(path.length-1)+3;
+ for(let k=c.idx+1;k<i;k++)if(c.r.gates[k].mustStop)ticks+=d.fast?6:10;
+ // A very long group may need the entire phase. Allow its head to
+ // leave on a fresh green and keep the physical red-line check below.
+ return ticks>=rem&&rem<greenTicks-2?'Sonraki yeşili bekliyor':''
+}
 function regionalPermits(d){
- const events=new Map(),front=new Map(),reserved=new Map(),book={waiting:new Map()};
- const group=j=>{if(!events.has(j))events.set(j,{active:[],requests:[],approaching:[]});return events.get(j)};
+ const requests=[],events=new Map(),front=new Map(),reserved=new Map(),book={waiting:new Map()};
+ const group=j=>{if(!events.has(j))events.set(j,{active:[],approaching:[]});return events.get(j)};
+ const stage=(c,g)=>{
+  const h=c.r.gates[g.last+1];
+  if(h?.stage)group(h.e.move.j).active.push({c,g:h,limit:h.line})
+ };
  const claim=(c,g)=>{if(g.returnGate)reserved.set(g.returnGate.e.b,c)};
  for(const c of d.cars){
   const g=c.r.gates[c.idx];
   if(c.still&&c.blockedBy)book.waiting.set(c.id,c.waitingFor?.includes(c.blockedBy)?c.waitingFor:[c.blockedBy]);
   c.waitingFor=null;
-  if(g&&c.permit&&c.s<g.line-.02&&redSignal(g.e.lights,g.e.move.a.arm,d.clock)&&!g.linkedFrom)releaseJunction(c);
+  if(g&&c.permit&&c.s<=g.line+.001&&redSignal(g.e.lights,g.e.move.a.arm,d.clock)&&!g.linkedFrom)releaseJunction(c);
   if(g?.e.monitored&&!c.permit&&g.enter-c.s<Math.max(18,c.v*3.2)&&c.v>=.35)
    group(g.e.move.j).approaching.push({c,g});
   if(g?.returning)reserved.set(g.e.b,c);
@@ -289,10 +384,11 @@ function regionalPermits(d){
   if(!g)continue;
   const list=group(g.e.move.j);
   if(c.permit){
+   stage(c,g);
    for(let i=c.idx;i<=g.last;i++){const next=c.r.gates[i];group(next.e.move.j).active.push({c,g:next})}
    continue
   }
-  if(c.dynLine!=null)list.active.push({c,g,limit:c.dynLine});
+  if(g.stage||c.dynLine!=null)list.active.push({c,g,limit:holdPoint(c,g)});
   const leader=front.get(g.e.a)?.c;
   if(leader!==c){
    if(leader&&g.line-c.s<spacing){c.reason='Öndeki araç';c.blockedBy=leader.id}
@@ -302,12 +398,9 @@ function regionalPermits(d){
   const room=holdPoint(c,g)-c.s;
   if(c.bus&&c.bus.calls[c.call]?.s<=g.line&&c.bus.calls[c.call].s>=c.s-.02)continue;
   if(room>requestRange(c,g.control))continue;
-  let red=false;
-  for(let k=c.idx;k<=g.last;k++){
-   const h=c.r.gates[k];
-   if(redSignal(h.e.lights,h.e.move.a.arm,d.clock)){red=true;break}
-  }
-  if(red){c.reason='Kırmızı ışık';continue}
+  let signal='';
+  for(let k=c.idx;k<=g.last&&!signal;k++)signal=signalHold(d,c,k);
+  if(signal){c.reason=signal;continue}
   const roll=g.mustStop&&mayRoll(d,c,g);
   c.rollLine=roll?g.line:null;
   if(roll&&room>2.5)continue;
@@ -317,60 +410,67 @@ function regionalPermits(d){
   }
   c.ready??=d.clock;
   const rank=({priority:3,equal:2,yield:1,stop:1})[g.control]||1;
-  list.requests.push({c,g,rank:rank+Math.floor((d.clock-c.ready)/240)})
+  requests.push({c,g,list,since:c.ready,rank:rank+Math.floor((d.clock-c.ready)/140)})
  }
- for(const [j,list] of events){
-  const {requests}=list;
-  requests.sort((a,b)=>b.rank-a.rank||a.c.ready-b.c.ready||a.c.id-b.c.id);
-  for(const {c,g} of requests){
-   const end=c.r.gates[g.last];
-   if(lotApproachBlocked(d,c,end))continue;
-   const street=c.r.streets?.find(t=>t.line>=g.line-.02&&t.line<=end.leave+2);
-   if(street&&c.street!==street){const other=streetBlock(d,c.r,street,c);if(other){c.blockedBy=other.id;c.reason="Dar yol dolu";continue}}
-   let blocked=null,pass=false;
-   for(let i=c.idx;i<=g.last&&!blocked;i++){
-    const part=c.r.gates[i],next=part.returnGate;
-    const ahead=i>c.idx&&front.get(part.e.a);
-    if(ahead&&ahead.c!==c&&ahead.room<spacing){blocked=ahead.c;c.reason='Çıkış dolu';break}
-    const owner=reserved.get(part.e.b);
-    if(owner&&owner!==c){blocked=owner;c.reason='Dönüş için ayrılan çıkış';break}
-    if(next){
-     blocked=reserved.get(next.e.b)||regionalExit(d,c,next,group(next.e.move.j).active);
-     if(blocked){c.reason='Dönüş çıkışı dolu';break}
-    }
-    for(const t of group(part.e.move.j).active){
-     if(!conflictHeld(c,part,t.c,t.g,Infinity,t.limit))continue;
-     if(part.e.merge&&t.g.e.merge&&t.g.e.b===part.e.b&&
-        part.leave-part.line-(t.g.leave-t.c.s)>=c.gap+.25)continue;
-     if(d.fast&&!c.bus&&!t.c.bus&&t.limit==null&&!part.mustStop&&!t.g.mustStop&&!part.e.merge&&!part.e.move.j.tap&&regionalGap(d,c,part,t.c,t.g)){pass=true;continue}
-     (c.waitingFor??=[]).push(t.c.id);blocked??=t.c
-    }
-    if(!blocked&&part.e.move.a.g.o.service&&!part.e.move.b.g.o.service){
-     const main=group(part.e.move.j).approaching.find(t=>t.c!==c&&part.e.hit.has(t.g.e));
-     if(main)blocked=main.c
-    }
+ // A request may span more than one junction. Sorting each node in
+ // isolation lets map / insertion order decide priority downstream.
+ requests.sort(requestOrder);
+ for(const {c,g,list} of requests){
+  const j=g.e.move.j;
+  const end=c.r.gates[g.last];
+  const street=c.r.streets?.find(t=>t.line>=g.line-.02&&t.line<=end.leave+2);
+  if(street&&c.street!==street){const other=streetBlock(d,c.r,street,c);if(other){c.blockedBy=other.id;c.reason="Dar yol dolu";continue}}
+  let blocked=null,pass=false;
+  for(let i=c.idx;i<=g.last&&!blocked;i++){
+   const part=c.r.gates[i],next=part.returnGate;
+   const ahead=i>c.idx&&front.get(part.e.a);
+   if(ahead&&ahead.c!==c&&ahead.room<spacing){blocked=ahead.c;c.reason='Çıkış dolu';break}
+   const owner=reserved.get(part.e.b);
+   if(owner&&owner!==c){blocked=owner;c.reason='Dönüş için ayrılan çıkış';break}
+   if(next){
+    blocked=reserved.get(next.e.b)||regionalExit(d,c,next,group(next.e.move.j).active);
+    if(blocked){c.reason='Dönüş çıkışı dolu';break}
    }
-   if(!blocked&&!end.e.merge){
-    blocked=regionalExit(d,c,end,group(end.e.move.j).active);
-    if(blocked)c.reason='Çıkış dolu'
+   for(const t of group(part.e.move.j).active){
+    if(!conflictHeld(c,part,t.c,t.g,Infinity,t.limit))continue;
+    if(part.e.merge&&t.g.e.merge&&t.g.e.b===part.e.b&&
+       part.leave-part.line-(t.g.leave-t.c.s)>=c.gap+.25)continue;
+    if(!c.bus&&!t.c.bus&&t.limit==null&&!part.mustStop&&!t.g.mustStop&&!part.e.merge&&!part.e.move.j.tap&&regionalGap(d,c,part,t.c,t.g)){pass=true;continue}
+    (c.waitingFor??=[]).push(t.c.id);blocked??=t.c
    }
-   if(!blocked&&book.waiting.size){
-    blocked=wouldBlock(d,book,c,g);
-    if(blocked){d.stats.avoided++;c.reason='Geçiş alanı dolu'}
+   if(!blocked&&part.e.move.a.g.o.service&&!part.e.move.b.g.o.service){
+    const main=group(part.e.move.j).approaching.find(t=>t.c!==c&&part.e.hit.has(t.g.e));
+    if(main)blocked=main.c
    }
-   if(blocked){
-    if(!c.reason)reserveRefuge(d,c,g,list);
-    c.reason||=j.ring?'Göbekte araç var':g.control==='yield'?'Yol ver':'Kavşak sırası';c.blockedBy=blocked.id;
-    if(c.lastDeny!==blocked.id){d.conflicts++;c.lastDeny=blocked.id}
-   }else{
-    d.stats.grants++;c.permit=true;c.granted=d.clock;c.dynLine=null;
-    if(g.mustStop)c.servedStop=g;
-    if(c.r.arrive?.port.lot&&shortLotApproach(c.r)===end)d.parking.used.set(c.r.arrive.port,c);
-    for(let i=c.idx;i<=g.last;i++){
-     const part=c.r.gates[i];claim(c,part);group(part.e.move.j).active.push({c,g:part})
-    }
-    if(pass)d.passes++
+  }
+  const landing=c.r.gates[g.last+1];
+  if(!blocked&&landing?.stage){
+   const conflict=group(landing.e.move.j).active.find(t=>t.c!==c&&
+    (t.g.e.a===landing.e.a&&t.limit!=null||conflictHeld(c,landing,t.c,t.g,landing.line,t.limit)));
+   if(conflict){blocked=conflict.c;c.reason='Çıkış dolu'}
+  }
+  if(!blocked&&!end.e.merge){
+   blocked=regionalExit(d,c,end,group(end.e.move.j).active);
+   if(blocked)c.reason='Çıkış dolu'
+  }
+  if(!blocked&&book.waiting.size){
+   blocked=wouldBlock(d,book,c,g);
+   if(blocked){d.stats.avoided++;c.reason='Geçiş alanı dolu'}
+  }
+  if(!blocked&&lotApproachBlocked(d,c,end)){reserveRefuge(d,c,g,list);continue}
+  if(blocked){
+   if(!c.reason||c.reason==='Çıkış dolu')reserveRefuge(d,c,g,list);
+   c.reason||=j.ring?'Göbekte araç var':g.control==='yield'?'Yol ver':'Kavşak sırası';c.blockedBy=blocked.id;
+   if(c.lastDeny!==blocked.id){d.conflicts++;c.lastDeny=blocked.id}
+  }else{
+   d.stats.grants++;c.permit=true;c.granted=d.clock;c.dynLine=null;
+   if(g.mustStop)c.servedStop=g;
+   if(c.r.inbound&&shortLotApproach(c.r)===end)commitEntrance(d,c);
+   for(let i=c.idx;i<=g.last;i++){
+    const part=c.r.gates[i];claim(c,part);group(part.e.move.j).active.push({c,g:part})
    }
+   stage(c,g);
+   if(pass)d.passes++
   }
  }
 }

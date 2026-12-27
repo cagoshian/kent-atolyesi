@@ -54,6 +54,7 @@
     "src/simulation/ridereport.js",
     "src/simulation/routes.js",
     "src/simulation/parkingflow.js",
+    "src/simulation/lottraffic.js",
     "src/simulation/locks.js",
     "src/simulation/junctions.js",
     "src/simulation/district.js",
