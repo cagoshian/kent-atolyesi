@@ -412,7 +412,6 @@ function itinerary(net,origin,choice){
   sections.push({start,end:total,level:e.level,e});
   if(needsPermit(e)||e.monitored)gates.push(accessGate(e,start,total,length))
  }
- groupGates(gates,length);
  if(!choice.arrive&&!choice.bus)approachCurb(ps,sections,px);
  const way=makePath(ps),L=way.L*px,count=clamp(Math.ceil(L/.52),6,25000);
  const r={len:length,wid:choice.bus?midiWidth:wCar,reverse:sections[0].e.reverse||0,leave:choice.leave,arrive:choice.arrive,walk:choice.walk,parkOut:choice.leave?sections[0].end:0,parkIn:choice.arrive?last(sections).start:Infinity,origin,target:choice.target,routeNo:choice.routeNo||1,routeCount:choice.routeCount||1,a:{key:origin.name},b:{key:choice.target.name},way,L,px,sections,gates,ds:L/count,limits:[]};
@@ -423,6 +422,9 @@ function itinerary(net,origin,choice){
  }
  for(let i=count-1;i>=0;i--)r.limits[i]=Math.min(r.limits[i],Math.sqrt(r.limits[i+1]**2+5.2*r.ds));
  last(r.sections).end=L;
+ stageConnections(r);groupGates(gates,length);
+ if(r.arrive?.port.lot)r.inbound=aisleTrip(r,r.arrive,false);
+ if(r.leave?.port.lot)r.outbound=aisleTrip(r,r.leave,true);
  prepareRoadEffects(r);r.first=bodyAt(r,0);streetPlan(r);
  if(choice.bus||choice.leave||choice.arrive)return choice.path=r;
  // Bounded reuse for busy origin/destination pairs.
@@ -453,31 +455,42 @@ function regionArrivals(d){
  }
  pressure(d);
  for(const [vertex,queue] of d.queues){
-  const job=queue[0],r=itinerary(d.net,job.origin,job.choice),a=r.first;
-  if(d.busy.size&&r.gates.some(g=>d.busy.has(g.e.move.j)))continue;
-  if(spawnReserved(d,r))continue;
-  if((r.leave||d.parking.merging?.length)&&!departureClear(d,r)||!canStartStreet(d,r)||!canPullOut(d,r)||d.ops.slots.some(q=>overlaps(q.at,a,1.8)))continue;
-  let full=false;
-  // A through vehicle may already be committed to the berth at a
-  // mid-block address. Keep the departure in its driveway until it clears.
-  const bay=r.rows.find(t=>t.narrow&&t.stop<7);
-  if(bay&&d.cars.some(c=>c.r.rows.some((t,i,rows)=>{
-   if(t.key===bay.key&&t.d===bay.d&&c.s<t.stop+6&&c.s>=(rows[i-1]?.stop??t.stop-21))return true;
-   // The driveway can be between two single-file rows. A vehicle
-   // already in either row needs its exit clear on the far side.
-   if(!t.narrow||c.s<=t.stop+.035||c.s>t.end+6)return false;
-   const out=t.out??=bodyAt(c.r,t.end);
-   return out.level===a.level&&Math.hypot(out.x-a.x,out.y-a.y)<9
-  })))continue;
-  for(const c of d.cars){
-   const b=c.body;
-   if(Math.abs(a.x-b.x)>14||Math.abs(a.y-b.y)>14||a.level!=null&&b.level!=null&&a.level!==b.level)continue;
-   const back=(a.x-b.x)*b.u+(a.y-b.y)*b.v;
-   if(overlaps(a,b,.95)||back>0&&back<spacing+c.v*.56&&Math.abs((a.x-b.x)*b.v-(a.y-b.y)*b.u)<2.2){full=true;break}
+  // Stalls are independent origins. An obstructed reverse manoeuvre
+  // must not block an unrelated row. Oldest eligible job goes first.
+  for(let i=0;i<(vertex.lot?queue.length:1);i++){
+   const job=queue[i],r=itinerary(d.net,job.origin,job.choice),a=r.first;
+   // A distant queue must not lock a whole car park. If a route
+   // is saturated, allow one driver to approach an otherwise free
+   // exit. A queue at the mouth itself still prevents a new start.
+   if(d.busy.size&&r.gates.some(g=>d.busy.has(g.e.move.j))){
+    if(!r.outbound||r.gates.some(g=>g.line<r.parkOut+spacing&&d.busy.has(g.e.move.j)))continue;
+    if(d.cars.some(c=>c.r.outbound?.port===vertex&&c.s<c.r.parkOut+spacing))continue
+   }
+   if(spawnReserved(d,r))continue;
+   if((r.leave||d.parking.merging?.length)&&!departureClear(d,r)||!canStartStreet(d,r)||!canPullOut(d,r,job)||d.ops.slots.some(q=>overlaps(q.at,a,1.8)))continue;
+   let full=false;
+   // A through vehicle may already be committed to the berth at a
+   // mid-block address. Keep the departure in its driveway until it clears.
+   const bay=r.rows.find(t=>t.narrow&&t.stop<7);
+   if(bay&&d.cars.some(c=>c.r.rows.some((t,i,rows)=>{
+    if(t.key===bay.key&&t.d===bay.d&&c.s<t.stop+6&&c.s>=(rows[i-1]?.stop??t.stop-21))return true;
+    // The driveway can be between two single-file rows. A vehicle
+    // already in either row needs its exit clear on the far side.
+    if(!t.narrow||c.s<=t.stop+.035||c.s>t.end+6)return false;
+    const out=t.out??=bodyAt(c.r,t.end);
+    return out.level===a.level&&Math.hypot(out.x-a.x,out.y-a.y)<9
+   })))continue;
+   for(const c of d.cars){
+    const b=c.body;
+    if(Math.abs(a.x-b.x)>14||Math.abs(a.y-b.y)>14||a.level!=null&&b.level!=null&&a.level!==b.level)continue;
+    const back=(a.x-b.x)*b.u+(a.y-b.y)*b.v;
+    if(overlaps(a,b,.95)||back>0&&back<spacing+c.v*.56&&Math.abs((a.x-b.x)*b.v-(a.y-b.y)*b.u)<2.2){full=true;break}
+   }
+   if(full)continue;
+   queue.splice(i,1);if(!queue.length)d.queues.delete(vertex);d.queued--;
+   d.cars.push(driver(d,{...releaseSpace(d,job,r),id:job.id,r,created:job.created,born:d.clock,body:a,previous:a,s:0,v:Math.min(3.7,r.limits[0],Math.sqrt(4*(r.gates[0]?.line??10))),idx:0,permit:false,still:0,stopped:0,reason:'',blockedBy:0}))
+   break
   }
-  if(full)continue;
-  queue.shift();if(!queue.length)d.queues.delete(vertex);d.queued--;
-  d.cars.push(driver(d,{...releaseSpace(d,job,r),id:job.id,r,created:job.created,born:d.clock,body:a,previous:a,s:0,v:Math.min(3.7,r.limits[0],Math.sqrt(4*(r.gates[0]?.line??10))),idx:0,permit:false,still:0,stopped:0,reason:'',blockedBy:0}))
  }
 }
 function regionalMotion(d,c){
@@ -501,8 +514,8 @@ function regionalMotion(d,c){
   // cars side by side into the same lane. Agree on their order before
   // their bodies touch, even if they followed different routes here.
   const u=c.section,w=t.section;
-  if(u.e.change&&w.e.change){
-   const safe=weaveLimit(c,t,u,w);
+  if(u.e.change||w.e.change){
+   const safe=u.e.change&&w.e.change?weaveLimit(c,t,u,w):mergingFollowLimit(c,t,u,w);
    if(safe<room){room=safe;lead=t;c.blockedBy=t.id;c.reason='Şerit değişim sırası'}
   }
   if(t.r.arrive){
@@ -525,8 +538,13 @@ function regionalMotion(d,c){
     if(delta>0&&delta-c.gap<room){room=Math.max(0,delta-c.gap);lead=t}
    }
   }
+  // A car on the next aisle can project onto our heading on a bend.
+  // Follow it only if the actual route reaches its body.
+  const inLot=r.inbound&&s>=r.parkIn||r.outbound&&s<r.parkOut;
   let gap=dx*a.u+dy*a.v;
   if(gap<=0||gap>=room+spacing+2||a.u*b.u+a.v*b.v<.36)continue;
+  if((inLot||t.r.inbound&&t.s>=t.r.parkIn||t.r.outbound&&t.s<t.r.parkOut)&&
+     !pathOccupied(c,t,s,Math.min(r.L,s+gap+1),.23))continue;
   const side=Math.abs(dx*a.v-dy*a.u);
   if(side>1.9){
    if(gap<2.5||side>gap*.59)continue;
@@ -539,7 +557,9 @@ function regionalMotion(d,c){
   if(limit<room&&!separateQueue(c,t)){lead=t;room=Math.max(0,limit)}
  }
  if(c.waitAt!=null&&c.waitAt-s<room){room=Math.max(0,c.waitAt-s);lead=null;c.reason=c.r.streets?.some(t=>t.g.singleTrack&&t.line===c.waitAt)?'Dar iç yol dolu':'Park boşluğunda yol ver';c.blockedBy=c.streetWait}
- room=parkingRoom(d,c,room);
+ const parking=parkingRoom(d,c,room);
+ if(parking<room||c.aisleBlock&&parking===c.aisleLimit-s)lead=null;
+ room=parking;
  const slot=serviceRoom(d,c,room);
  if(slot<room){room=slot;lead=null;c.reason='Otobüs çıkışı'}
  if(c.bus){
@@ -575,6 +595,10 @@ function tickRegion(d){
   const g=c.r.gates[c.idx];
   if(g&&c.s>=g.leave-1e-6){
    c.idx++;c.permit=c.idx<=g.last;c.dynLine=null;c.ready=null;c.stopped=0;c.fullStop=false;c.rollLine=null;c.lastDeny=0;if(!c.permit)c.granted=0
+  }
+  if(c.r.outbound&&c.s>=c.r.reverse){
+   const space=d.parking.spaces[c.r.leave.id];
+   if(space.vacating===c.id)space.vacating=0
   }
   trackZone(d,c);
   if(c.bus){

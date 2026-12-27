@@ -29,10 +29,22 @@ with browser_session(Path(__file__).stem) as h:
     sim.enter();
     const d=sim.newDistrict([],sim.regionSettings({automatic:false,rate:900,seed:42,parkShare:100}));
     const ports=d.net.parking.ports.map(t=>[t.door.terminal,t.entry.entries.length,t.exit.entries.length]);
-    let simultaneous=0;
+    let simultaneous=0,staged=0;
     for(let i=0;i<15000;i++){
      if(i===3000)d.arrivals=false;
      sim.tickRegion(d);
+     for(const c of d.cars){
+      const g=c.r.gates[c.idx];
+      if(g?.stage){
+       const prev=c.r.gates[c.idx-1];
+       if(!prev||g.linkedFrom||g.line-prev.leave<c.r.len/2+1.45||g.mustStop||g.e.lights)
+        throw Error('unsafe stage');
+       for(const [q,z] of g.e.zones)if(q.a!==g.e.a&&g.line>=g.enter+z.from)
+        throw Error('holding across conflict');
+       if(!c.permit&&c.still)staged++
+      }
+      for(const t of d.cars)if(t.id<c.id&&sim.overlaps(c.body,t.body,.001))throw Error('contact')
+     }
      const inside=d.cars.filter(c=>c.s>=c.r.parkIn);
      if(inside.length>1){
       simultaneous++;
@@ -43,11 +55,11 @@ with browser_session(Path(__file__).stem) as h:
      if(!d.arrivals&&!d.cars.length&&!d.queued)break
     }
     sim.exit();
-    return [ports,d.net.lightPlans.length,d.total,d.done,d.failed,d.violations,d.parking.left,d.parking.parked,simultaneous]
+    return [ports,d.net.lightPlans.length,d.total,d.done,d.failed,d.violations,d.parking.left,d.parking.parked,simultaneous,staged]
   }""",lights)
   print(result,flush=True)
   assert result[0]==[[True,1,0],[True,0,1]] and result[1]==int(lights)
   assert result[2]==result[3]>0 and result[4:6]==['',0] and min(result[6:8])>0
   if not lights:
-   assert result[8]>0
+   assert result[8]>0 and result[9]>0
  assert not h.errors

@@ -48,6 +48,45 @@ with browser_session(Path(__file__).stem) as h:
     assert result[0]==result[1]>0 and result[2]>=9*result[0]
     assert result[3]==result[4]>0 and result[5]==0 and not h.errors
 
+    # Start the same linked movement with only half a second of green
+    # on the downstream signal. The car should wait clear of both turns.
+    result=h.E("""()=>{
+      sim.enter();
+      const flows=sim.nodes.map(j=>{
+        const plan=sim.presetFlow(j);
+        plan.lights=j.p[0]>90;
+        for(const row of plan.entries)row.control='priority';
+        return plan
+      });
+      sim.exit();doc.simulation={rules:[],flows,driving:'normal'};sim.enter();
+      const cfg=sim.regionSettings({automatic:false,rate:900,seed:42,parkShare:0});
+      const live=sim.newDistrict([],cfg);
+      let driver;
+      for(let k=0;k<1800&&!driver;k++){
+        sim.tickRegion(live);
+        driver=live.cars.find(c=>c.idx===0&&c.r.gates[0]?.last>0&&c.r.gates[1]?.e.lights)
+      }
+      if(!driver)throw Error('no linked signal');
+      const [g,h]=driver.r.gates;
+      const arm=h.e.lights.indexOf(h.e.move.a.arm);
+      const d=sim.newDistrict([],cfg,live.net);
+      d.arrivals=false;d.total=1;
+      d.clock=arm*170+145;
+      const body=sim.bodyAt(driver.r,g.line);
+      const c={...driver,s:g.line,v:0,body,previous:body,permit:false,ready:null,still:0};
+      d.cars=[c];
+      let early=false,redInside=false;
+      for(let i=0;i<1000&&d.cars.length;i++){
+        sim.tickRegion(d);
+        if(d.failed)throw Error(d.failed);
+        if(i<5&&(c.permit||c.s>g.line+.01))early=true;
+        if(c.s>g.line+.01&&c.s<=h.line+.01&&c.still>1&&c.reason==='Kırmızı ışık')redInside=true
+      }
+      sim.exit();return [early,redInside,d.done,d.violations]
+    }""")
+    print(result)
+    assert result==[False,False,1,0] and not h.errors
+
     h.setup("""
       const style={f:1,b:1,lw:3.5,dir:0,median:'none',s:false};
       road([[5,75],[100,75]],style);road([[100,75],[195,75]],style);

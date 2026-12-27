@@ -25,7 +25,7 @@ Proje JSON'u kullanıcı kararlarını saklar. Çizim önbellekleri, yol bağlan
 - `fleet.js`, `behaviour.js`, `pace.js`, `diversion.js` araç profillerini, takip mesafesini, hareket ve geçiş davranışını kapsar.
 - `junctions.js` manevra çiftlerinin çakışma aralıklarını, bekleme noktalarını, bağlantı gruplarını ve DUR denetimini hesaplar.
 - `locks.js` bekleme ilişkilerini ve kilitlenme çözümünü işler. Geçici izinler, fiziksel çarpışma kontrolüyle birlikte değerlendirilir.
-- `parkingflow.js` park alanı seçimi, yer işgali ve park hareketleri içindir.
+- `parkingflow.js` park alanı seçimi, yer işgali ve park hareketleri içindir. `parking/aisles.js` iç yol ağını kurar. `simulation/lottraffic.js` bu ağda geçiş sırasını ve kapıları yönetir.
 - `operations.js`, `ridership.js` ve `ridereport.js` otobüs/metro seferleri, yolcu tercihleri ve istatistiklerini işler.
 - `trafficui.js` ile `regionui.js` simülasyonun kontrol ve raporlama arayüzünü oluşturur.
 
@@ -36,6 +36,22 @@ Ağ derlenirken `laneSweep` her manevrada yönlendirilmiş gövde örnekleri ür
 `groupGates`, araç boyu ve takip payıyla sığılmayan bağlantıları aynı gruba alır. `regionalPermits` her adımda önce mevcut izinleri ve yaklaşan ana yol araçlarını toplar. Daha sonra grubun tamamını kontrol eder ve son çıkışta yer varsa geçişi birlikte ayırır. `controlLimit` sonraki DUR levhasını kendi konumunda uygular.
 
 `dynLine` araca aittir. Paylaşılan rotanın çizgisi değişmez. Sınırlı izin, yalnızca güvenli bekleme noktasına kadar olan kesimi tutar. Bağlı kavşaklarda bu nokta ilk kolun korunaklı bölümünde kalır. Tek kavşak simülasyonu aynı güvenli aralık hesabını kullanır. Son hareket önerileri her iki modda da `preventContact` denetiminden geçer.
+
+`stageConnections` bağlı geçişler hesaplanmadan önce her güzergâhta ilk kavşaktan sonra beklenebilecek bir konum arar. Önceki manevranın çıkışını araç boyunun yarısı ve güvenlik payı kadar geçmiş olmak gerekir. Gövde her iki kavşaktaki kesişen hareketlerle sınanır. Çizgisi taşınamayan DUR, sinyal, servis bağlantısı veya dar geçitlerde bu adım uygulanmaz. İlk izin verildiğinde sıradaki bekleme noktasına kadar olan bölüm de ayrılır. Arkadaki araç bu konum için öndekini geçemez.
+
+`signalHold`, bağlı kavşaklarda ikinci veya daha sonraki ışığın yeşil süresini denetler. Hız tahminine ara DUR beklemelerini ekler. Araç çizgiye yetişemeyecekse ilk izin ertelenir. Çok uzun geçişlerde aracın her çevrimde reddedilmemesi için yeni yeşilin başlangıcında tekrar izin istenebilir. Hareket sırasında her ışığın kendi çizgisinde kırmızı kontrolü sürer. İlk çizgisini henüz geçmemiş araçta kırmızıya dönen ışık, kullanılmamış izni düşürür.
+
+`sweepConflicts` iki güzergâhta gövdelerin çakıştığı mesafe aralıklarını çıkarır. `clearsBefore`, hareket hâlindeki aracın bu alandan tahmini çıkışını diğer aracın azami ivmeyle ulaşabileceği en erken zamanla karşılaştırır. Önde bekleyen, takipte yavaşlayan veya ileride izinsiz bir geçişe takılabilecek araca serbest akış varsayılmaz. `requestOrder` önce öncelik ve bekleme süresinden hesaplanan sırayı, ardından istek zamanını ve araç kimliğini kullanır.
+
+## Otopark iç trafiği
+
+`linkAisles`, tek kapılı alanlarda da koridorları park yerleri ve birleşim noktalarında böler. Her kapıdan erişilebilen park yerlerine giden yollar en kısa yol hesabıyla bulunur. Bu düğümler kentin yol ağına eklenmez. Rota otoparkı yalnızca başlangıç veya hedef olarak kullanır. Geniş geçitlerde iki yön sağa kaydırılır, dar bağlantılarda ortak eksen kullanılır.
+
+`aisleTrip` kapı, koridor birleşimleri ve geri çıkma eğrisinde durulmaması gereken aralıkları hesaplar. `aisleConflicts` aynı iki araç yolunun farklı yerlerde kesişebileceğini hesaba katar. Önbellekte yalnızca güzergâh geometrisi bulunur. `parkingAccess` her adımda hareketleri yeniden toplar ve kesişen bölümleri sıraya koyar. `clearAisleCycle` döngüdeki bir aracı ancak bir sonraki bekleme noktasına kadar yol açıksa öne alır. Son gövde denetimi ve ana yola katılma kuralları geçerliliğini korur.
+
+Park yerinin ayrılması kapıda öncelik oluşturmaz. `landingBlock` giriş sonrasında aracın yoldan tamamen çıkabileceği ilk bekleme alanını denetler. Giriş bağlantısı kısaysa bu denetim son kavşak iznine katılır. Çıkışta `canLeaveSlot` geri manevrayı ve ilk bekleme alanını kontrol eder. `vacating` geri manevra bitene kadar aynı park yerinin yeniden ayrılmasını önler. Aynı çıkışı kullanan sıralar arasından hareket edebilen en eski istek seçilir.
+
+Tek araç genişliğindeki bağlantılar için `streetPlan` iç yol ile servis yolunu kapıda ayırır. Aracın arka kısmı kapıyı geçene kadar ortak yolun izni korunur. `streetBlock` çıkış izninden önce, kapının hemen yanında park eden bir aracın çıkışla kesişen dönüşünün tamamlanmasını bekler. Uzak bir kavşağın yoğunluğu tek başına kapıyı kapatmaz. Yoğun bir rotaya doğru aynı çıkıştan ilerleyen araç varsa, sonraki araç yerinde bekleyebilir.
 
 ## İlerideki bakım
 
