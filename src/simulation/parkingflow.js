@@ -309,8 +309,6 @@ function inLotExit(c,px){
 // Reserve a short approach from the last stop line, even when a
 // large junction puts that line more than 18 metres from the door.
 function shortLotApproach(r){
- // A short terminal spur does not have room to queue either.
- if(r.arrive.port.door.terminal&&r.arrive.port.lot.doors.length===1)return null;
  const end=last(r.gates);
  return end&&r.parkIn-end.leave<spacing+3.2?end:null
 }
@@ -359,8 +357,22 @@ function canPullOut(d,r){
 function lotEntryConflict(r,front){
  const other=front.r;
  if(r.arrive.port.lot!==other.arrive.port.lot)return false;
- if(r.arrive.port===other.arrive.port)return front.s<other.parkIn+spacing;
- return front.s<other.parkIn+spacing&&aisleOverlap(r.arrive,other.arrive,r.px)
+ if(front.s<other.parkIn+spacing)return aisleOverlap(r.arrive,other.arrive,r.px);
+ // A shared direction only needs following distance. Hold a crossing
+ // or counter-flow arrival until the front car clears the shared aisle.
+ const limits=r.aisleLimits??=new WeakMap();
+ if(!limits.has(other)){
+  let until=-Infinity;
+  const path=parkingSweep(r),ahead=parkingSweep(other);
+  for(let k=ahead.length-1;k>=0;k--){
+   const {body:b,s}=ahead[k];
+   if(path.some(({body:a})=>a.u*b.u+a.v*b.v<.45&&overlaps(a,b,.32))){
+    until=s+.35;break
+   }
+  }
+  limits.set(other,until)
+ }
+ return front.s<=limits.get(other)
 }
 function parkingAccess(d){
  const locks=d.parking.used;locks.clear();

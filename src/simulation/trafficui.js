@@ -109,7 +109,7 @@ function updateTraffic(force=false){
      '<div class="sStat"><span id="fxReason"></span><b id="fxKph"></b></div>'+
      '<div class="sStat"><span>Durduğu süre</span><b id="fxTime"></b></div>','fxCar')
    }
-   fill('fxReason',(c.reason||'İlerliyor')+(c.blockedBy?' · #'+c.blockedBy:''));
+   fill('fxReason',(c.reason||'İlerliyor')+(c.blockedBy?' · #'+c.blockedBy:'')+(c.dynLine!=null?' · '+lineShift(c,c.r):''));
    fill('fxTime',sn(c.stopped));fill('fxKph',Math.round(c.v*3.6)+' km/sa')
   }
  }

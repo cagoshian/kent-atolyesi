@@ -103,6 +103,7 @@ function regionStats(){
   $('rgInfo').innerHTML=(c.r.routeCount>1?metric('Seçilen rota',c.r.routeNo+' / '+c.r.routeCount):'')+metric('Sürücü',c.style)+metric('Hız',Math.round(c.v*3.6)+' km/sa')+metric('Kalan yol',Math.ceil(c.r.L-c.s)+' m')+metric('Kavşaklar',c.idx+' / '+c.r.gates.length)+
     (c.r.leave?metric('Çıkış',esc(parkAccessName(c.r.leave))):'')+
     (c.r.arrive?metric('Park yeri',esc(parkAccessName(c.r.arrive)))+metric('Hedefe uzaklık',Math.round(c.r.walk)+' m'):d.parking.spaces.length?metric('Varış','Yol kenarında duruş'):'')+
+    (c.dynLine!=null?metric('Durma çizgisi',lineShift(c,c.r.gates[c.idx])):'')+
     metric('Durum',esc(c.reason||'İlerliyor')+(c.blockedBy?' · #'+c.blockedBy:''))
  }
 }
@@ -289,7 +290,7 @@ function regionResults(){
   metric('Ortalama süre · varanlar',d.done?sn(d.elapsed/d.done):'—')+
   metric('Tamamlanan mesafe',(d.net.size.estimate?'≈ ':'')+d.km.toFixed(2).replace('.',',')+' km')+
   metric('Eşzamanlı geçiş izni',d.passes)+metric('Güvenlik freni',d.holds)+
-  metric('Geçiş izni',d.stats.grants)+metric('Kilitlenme',d.stats.cycles)+metric('Geri çekilme',d.stats.backups)+metric('Rota değişikliği',d.stats.reroutes)+
+  metric('Geçiş izni',d.stats.grants)+metric('İleri bekleme izni',d.stats.advances)+metric('Kilitlenme',d.stats.cycles)+metric('Geri çekilme',d.stats.backups)+metric('Rota değişikliği',d.stats.reroutes)+
   tip('Süreye başlangıç sırası dahildir. Sonuçlar bu senaryoya aittir.')+
   (d.cfg.fleetOn&&d.net.service.count?cap('Hat araçları')+metric('Otobüs seferi',d.ops.runs.reduce((s,q)=>s+q.started,0))+metric('Tamamlanan ring turu',d.ops.runs.reduce((s,q)=>s+q.laps,0))+metric('Otobüs durağı ziyareti',d.ops.visits)+metric('Cep çıkışı',d.ops.merged)+metric('Otobüsü geçen otomobil',d.ops.passed)+metric('Metro istasyonu ziyareti',d.ops.trainStops):'')+
   cap('Son varışlar')+'<div class="fxList">'+(trips||tip('Henüz tamamlanan yolculuk yok.'))+'</div></div>')

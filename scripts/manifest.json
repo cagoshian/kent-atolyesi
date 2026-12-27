@@ -55,6 +55,7 @@
     "src/simulation/routes.js",
     "src/simulation/parkingflow.js",
     "src/simulation/locks.js",
+    "src/simulation/junctions.js",
     "src/simulation/district.js",
     "src/simulation/regionui.js"
   ],

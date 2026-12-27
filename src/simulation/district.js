@@ -39,7 +39,7 @@ function contained(ps,p,r){
 function needsPermit(e){return e.move&&!e.continuous}
 function laneSweep(way,px){
  const length=way.L*px,n=clamp(Math.ceil(length/.68),4,160),poses=[];
- for(let i=0;i<=n;i++)poses.push(bodyAt({way,px},length*i/n));
+ for(let i=0;i<=n;i++)poses.push({...bodyAt({way,px},length*i/n),s:length*i/n});
  return poses
 }
 function regionNetwork(view,cfg){
@@ -100,10 +100,8 @@ function regionNetwork(view,cfg){
    if(!e)continue;
    if(x.preferred)e.cost*=.72;
    if(!lights&&j.passThrough){e.continuous=true;continue}
-   e.hit=new Set();e.sweep=laneSweep(e.way,px);
-   for(const q of list){
-    if(q.a===e.a||q.move.b===x.b||e.sweep.some(a=>q.sweep.some(b=>overlaps(a,b,.32)))){e.hit.add(q);q.hit.add(e)}
-   }
+   e.hit=new Set();e.zones=new Map();e.sweep=laneSweep(e.way,px);
+   for(const q of list)connectMovements(e,q);
    list.push(e)
   }
   if(list.length)crossings.set(j,list)
@@ -200,7 +198,22 @@ function regionNetwork(view,cfg){
    e.release=2.4;
   }
   for(const e of list){
-   const sweep=e.sweep.slice();
+   const sweep=e.sweep.slice(),incoming=[];
+   // Short links can leave a vehicle still turning through the previous
+   // junction as it reaches this one. Include that approach envelope.
+   for(const l of links)if(l.b===e.a&&!l.change&&l.way.L*px<2*spacing){
+    for(let u=0;u<l.way.L*px;u+=.57)incoming.push(bodyAt({way:l.way,px},u));
+    for(const prev of l.a.incoming)if(prev.move&&prev.move.j!==j){
+     for(const b of prev.sweep||[])if(b.s>prev.L+l.way.L*px-2*spacing)incoming.push(b)
+    }
+   }
+   // A safe prefix must also stop short of a neighbour's incoming
+   // curve, even if the two centre lines only meet much later.
+   if(incoming.length)for(const q of list){
+    if(q.a===e.a)continue;
+    const first=q.sweep.find(b=>incoming.some(a=>overlaps(a,b,.35)));
+    if(first)q.approachLimit=Math.min(q.approachLimit??Infinity,first.s)
+   }
    for(const l of links)if(l.a===e.b&&!l.change){
     for(let u=.5;u<Math.min(l.way.L*px,clearance(l,l.pts[0]));u+=.57){
      const b=bodyAt({way:l.way,px},u);sweep.push(b);
@@ -211,9 +224,11 @@ function regionNetwork(view,cfg){
     // Both sibling sweeps were tested against the other waiting body at the line.
     if(v.branch&&v.branch.channel.lane===e.channel?.lane&&v!==e.a)continue;
     let wait=0;
+    if(v!==e.a&&incoming.length)for(const {u,b} of row)
+     if(incoming.some(a=>overlaps(a,b,.35)))wait=Math.max(wait,u+.55);
     for(const {u,b} of row)if(sweep.some(a=>overlaps(a,b,.12)))wait=Math.max(wait,u+.35);
     if(wait>0&&(v!==e.a||wait>5.8)){
-     v.stopBack=Math.max(v.stopBack||0,Math.min(wait,lenCar*1.15));
+     v.stopBack=Math.max(v.stopBack||0,wait);
      for(const other of list)if(other.a===v){e.hit.add(other);other.hit.add(e)}
     }
    }
@@ -231,9 +246,10 @@ function regionNetwork(view,cfg){
    }else if(!e.lights&&e.control==='priority'&&e.move.turn==='through'&&!e.hit.has(e)&&j.type==='tee'&&j.arms.length===3){
     const peers=[...e.hit].filter(q=>q.a!==e.a);
     if(peers.length&&peers.every(q=>q.move.a.g.o.service&&!q.move.b.g.o.service&&!q.move.a.g.singleTrack&&(q.control==='stop'||q.control==='yield'))){
-     e.continuous=true
+     e.continuous=true;e.monitored=true
     }
    }
+   e.refuges=movementRefuges(e);
    if(!e.continuous)e.cost+=e.control==='stop'?2.5:e.control==='yield'?.8:.3
   }
   const controlled=list.filter(needsPermit);
@@ -394,23 +410,9 @@ function itinerary(net,origin,choice){
    ps.push(p)
   }
   sections.push({start,end:total,level:e.level,e});
-  if(needsPermit(e))gates.push({e,enter:start,leave:total,line:Math.max(0,start-Math.max(e.a.stopBack||0,lenCar/2+.55)-(length-lenCar)*.5),control:e.control})
+  if(needsPermit(e)||e.monitored)gates.push(accessGate(e,start,total,length))
  }
- // Where two junctions have no room to store a whole car, reserve
- // the consecutive movements together and hold back at the first line.
- for(let k=gates.length-1;k>=0;k--){
-  const g=gates[k],next=gates[k+1];
-  const linked=next&&!next.e.lights&&next.line<g.leave+length*.66;
-  // A short route A -> B -> A needs a free return lane. Keep its
-  // exit clear without granting a turn or overriding controls at B.
-  const back=gates[k+2];
-  if(back&&back.e.move.j===g.e.move.j&&next.e.move.j!==g.e.move.j&&
-     Math.max(next.enter-g.leave,back.enter-next.leave)<4*spacing){
-   g.returnGate=next;next.returning=true
-  }
-  g.last=linked?next.last:k;
-  g.mustStop=g.control==='stop'||(linked&&next.mustStop)
- }
+ groupGates(gates,length);
  if(!choice.arrive&&!choice.bus)approachCurb(ps,sections,px);
  const way=makePath(ps),L=way.L*px,count=clamp(Math.ceil(L/.52),6,25000);
  const r={len:length,wid:choice.bus?midiWidth:wCar,reverse:sections[0].e.reverse||0,leave:choice.leave,arrive:choice.arrive,walk:choice.walk,parkOut:choice.leave?sections[0].end:0,parkIn:choice.arrive?last(sections).start:Infinity,origin,target:choice.target,routeNo:choice.routeNo||1,routeCount:choice.routeCount||1,a:{key:origin.name},b:{key:choice.target.name},way,L,px,sections,gates,ds:L/count,limits:[]};
@@ -431,7 +433,7 @@ function itinerary(net,origin,choice){
 }
 function newDistrict(zone,cfg,net){
  if(!net||net.source!==roads)net=regionNetwork(zone,cfg);
- return {stats:{cycles:0,backups:0,cleared:0,reroutes:0,grants:0,stalled:0},ops:createOperations(net),parking:newParking(net),net,zone,cfg,riders:passengerState(cfg.seed),inCount:0,outCount:0,transit:0,fast:quick(),px:net.px,rate:cfg.rate||net.autoRate,random:randomStream(cfg.seed),routeRandom:randomStream(cfg.seed^0x68ad2731),clock:0,total:0,done:0,km:0,elapsed:0,queues:new Map(),queued:0,cars:[],passes:0,holds:0,conflicts:0,violations:0,failed:'',log:[],chosen:0,focus:null,arrivals:true,due:0,recent:[],showPoints:true}
+ return {stats:{advances:0,avoided:0,cycles:0,backups:0,cleared:0,reroutes:0,grants:0,stalled:0},ops:createOperations(net),parking:newParking(net),net,zone,cfg,riders:passengerState(cfg.seed),inCount:0,outCount:0,transit:0,fast:quick(),px:net.px,rate:cfg.rate||net.autoRate,random:randomStream(cfg.seed),routeRandom:randomStream(cfg.seed^0x68ad2731),clock:0,total:0,done:0,km:0,elapsed:0,queues:new Map(),queued:0,cars:[],passes:0,holds:0,conflicts:0,violations:0,failed:'',log:[],chosen:0,focus:null,arrivals:true,due:0,recent:[],showPoints:true}
 }
 function weighted(list,rnd){
  let x=rnd()*list.reduce((s,t)=>s+t.weight,0);
@@ -450,18 +452,10 @@ function regionArrivals(d){
   d.due=d.clock+Math.max(1,Math.round((.4+1.2*d.random())*36000/d.rate))
  }
  pressure(d);
- // A building can sit on the few metres between consecutive boxes.
- // Never spawn a car into a section already granted to a through trip.
- const committed=new Set();
- for(const c of d.cars)if(c.permit){
-  const gates=c.r.gates,g=gates[c.idx];
-  if(g)for(let i=c.idx+1;i<=g.last;i++)committed.add(gates[i].e.a)
- }
  for(const [vertex,queue] of d.queues){
   const job=queue[0],r=itinerary(d.net,job.origin,job.choice),a=r.first;
-  const first=r.gates[0];
-  if(first&&first.line<spacing&&committed.has(first.e.a))continue;
   if(d.busy.size&&r.gates.some(g=>d.busy.has(g.e.move.j)))continue;
+  if(spawnReserved(d,r))continue;
   if((r.leave||d.parking.merging?.length)&&!departureClear(d,r)||!canStartStreet(d,r)||!canPullOut(d,r)||d.ops.slots.some(q=>overlaps(q.at,a,1.8)))continue;
   let full=false;
   // A through vehicle may already be committed to the berth at a
@@ -486,146 +480,13 @@ function regionArrivals(d){
   d.cars.push(driver(d,{...releaseSpace(d,job,r),id:job.id,r,created:job.created,born:d.clock,body:a,previous:a,s:0,v:Math.min(3.7,r.limits[0],Math.sqrt(4*(r.gates[0]?.line??10))),idx:0,permit:false,still:0,stopped:0,reason:'',blockedBy:0}))
  }
 }
-// A car following a queue may slow down inside a junction. In that
-// case a free-running forecast would promise the crossing too early.
-function regionalGap(d,a,g,b,h){
- if(b.wasFollowing&&b.v<2||a.still>=3&&b.v<1)return false;
- if(!freeWindow(a,b,d.clock,Math.min(a.r.L,g.leave+g.e.release+3),Math.min(b.r.L,h.leave+h.e.release+3)))return false;
- const obstructed=(c,part)=>{
-  const end=Math.min(c.r.L,part.leave+spacing,c.s+19);
-  for(const u of d.cars){
-   if(u===a||u===b||Math.abs(u.body.x-c.body.x)>25||Math.abs(u.body.y-c.body.y)>25)continue;
-   if(!u.wasFollowing&&u.v>4.6&&u.v>=c.v-.7)continue;
-   for(let s=c.s+2.6;s<end;s+=2.2)if(overlaps(bodyAt(c.r,s),u.body,.48))return true
-  }
-  return false
- };
- return !obstructed(a,g)&&!obstructed(b,h)
-}
-// Do not enter a blocked box. Count cars already committed to this
-// same exit as well as the visible queue beyond the junction.
-function regionalExit(d,c,g,active){
- const outlet=g.e.b;
- let capacity=0;
- for(const t of active)if(t.c!==c&&t.g.e.b===outlet&&t.c.s<t.g.leave+lenCar*.55)capacity++;
- const remaining=c.r.L-g.leave;
- if(remaining<.05)return null;
- const span=Math.min(remaining,spacing*(1+capacity)+2);
- const pos=bodyAt(c.r,g.leave+Math.min(2.45,remaining));
- const probes=[pos];
- for(let x=4.5;x<span;x+=2.4)probes.push(bodyAt(c.r,g.leave+x));
- probes.push(bodyAt(c.r,g.leave+span));
- for(const t of d.cars){
-  if(t===c||Math.abs(pos.x-t.body.x)>span+7||Math.abs(pos.y-t.body.y)>span+7)continue;
-  if(t.v>3.1&&!t.wasFollowing&&t.body.u*pos.u+t.body.v*pos.v>.6)continue;
-  if(probes.some(b=>overlaps(b,t.body,.45)))return t
- }
- return null
-}
-function regionalPermits(d){
- const events=new Map(),front=new Map(),reserved=new Map();
- const claim=(c,g)=>{if(g.returnGate)reserved.set(g.returnGate.e.b,c)};
- for(const c of d.cars){
-  const g=c.r.gates[c.idx];
-  if(g&&c.permit&&c.s<g.line-.02&&redSignal(g.e.lights,g.e.move.a.arm,d.clock)){c.permit=false;c.ready=null}
-  if(g?.returning)reserved.set(g.e.b,c);
-  if(c.permit&&g)for(let i=c.idx;i<=g.last;i++)claim(c,c.r.gates[i]);
-  if(g&&!c.permit){const v=g.e.a;const cur=front.get(v);if(!cur||cur.room>g.enter-c.s)front.set(v,{room:g.enter-c.s,c})}}
- const group=j=>{if(!events.has(j))events.set(j,{active:[],requests:[]});return events.get(j)};
- for(const c of d.cars){
-  const g=c.r.gates[c.idx];
-  c.section=roadSection(c.r,c.s);
-  c.wasFollowing=c.reason==='Öndeki araç'||c.reason==='Güvenlik aralığı'||c.reason==='Çıkış dolu';
-  c.lastLeader=c.reason==='Öndeki araç'?c.blockedBy:0;c.blockedBy=0;c.reason='';
-  // Retain the previous conflict until the rear bumper leaves the exit.
-  for(let i=c.idx-1;i>=0;i--){
-   const prev=c.r.gates[i];
-   if(c.s>=prev.leave+46)break;
-   const keep=prev.e.move.a.g.o.service&&!prev.e.move.b.g.o.service?Math.min(prev.e.release,.5):prev.e.release+(c.bus?.9:0);
-   if(c.s<prev.leave+keep)group(prev.e.move.j).active.push({c,g:prev})
-  }
-  if(!g)continue;
-  const list=group(g.e.move.j);
-  if(c.permit){
-   for(let i=c.idx;i<=g.last;i++){const next=c.r.gates[i];group(next.e.move.j).active.push({c,g:next})}
-   continue
-  }
-  if(front.get(g.e.a)?.c!==c)continue;
-  if(c.retreat||c.yieldUntil>d.clock)continue;
-  const room=g.line-c.s;
-  if(c.bus&&c.bus.calls[c.call]?.s<=g.line&&c.bus.calls[c.call].s>=c.s-.02)continue;
-  if(room>requestRange(c,g.control))continue;
-  if(redSignal(g.e.lights,g.e.move.a.arm,d.clock)){c.reason='Kırmızı ışık';continue}
-  const roll=g.mustStop&&mayRoll(d,c,g);
-  c.rollLine=roll?g.line:null;
-  if(roll&&room>2.5)continue;
-  if(g.mustStop&&!roll&&c.stopped<(d.fast?6:10)){
-   if(room<.19&&c.v<.2)c.stopped++;
-   c.reason='DUR';continue
-  }
-  c.ready??=d.clock;
-  const rank=({priority:3,equal:2,yield:1,stop:1})[g.control]||1;
-  list.requests.push({c,g,rank:rank+Math.floor((d.clock-c.ready)/240)})
- }
- for(const [j,list] of events){
-  const {requests}=list;
-  requests.sort((a,b)=>b.rank-a.rank||a.c.ready-b.c.ready||a.c.id-b.c.id);
-  for(const {c,g} of requests){
-   const end=c.r.gates[g.last];
-   if(lotApproachBlocked(d,c,end))continue;
-   const street=c.r.streets?.find(t=>t.line>=g.line-.02&&t.line<=end.leave+2);
-   if(street&&c.street!==street){const other=streetBlock(d,c.r,street,c);if(other){c.blockedBy=other.id;c.reason="Dar yol dolu";continue}}
-   let blocked=null,pass=false;
-   for(let i=c.idx;i<=g.last&&!blocked;i++){
-    const part=c.r.gates[i],next=part.returnGate;
-    const ahead=i>c.idx&&front.get(part.e.a);
-    if(ahead&&ahead.c!==c&&ahead.room<spacing){blocked=ahead.c;c.reason='Çıkış dolu';break}
-    const owner=reserved.get(part.e.b);
-    if(owner&&owner!==c){blocked=owner;c.reason='Dönüş için ayrılan çıkış';break}
-    if(next){
-     blocked=reserved.get(next.e.b)||regionalExit(d,c,next,group(next.e.move.j).active);
-     if(blocked){c.reason='Dönüş çıkışı dolu';break}
-    }
-    for(const t of group(part.e.move.j).active){
-     if(c===t.c||!part.e.hit.has(t.g.e))continue;
-     if(part.e.merge&&t.g.e.merge&&t.g.e.b===part.e.b&&
-        part.leave-part.line-(t.g.leave-t.c.s)>=c.gap+.25)continue;
-     if(d.fast&&!part.e.merge&&!part.e.move.j.tap&&regionalGap(d,c,part,t.c,t.g)){pass=true;continue}
-     blocked=t.c;break
-    }
-    if(!blocked&&part.e.move.a.g.o.service&&!part.e.move.b.g.o.service){
-     for(const q of part.e.hit){
-      if(!q.continuous||q.a===part.e.a)continue;
-      const other=d.cars.find(t=>t!==c&&(t.section?.e===q&&t.s<t.section.end+2||t.r.sections.some(sec=>sec.e===q&&t.s>=sec.start-Math.max(18,t.v*3.2)&&t.s<sec.end+2&&!(t.v<.35&&t.s<sec.start-2))));
-      if(other){blocked=other;break}
-     }
-    }
-   }
-   if(!blocked&&!end.e.merge&&!(end.control==='priority'&&end.e.move.turn==='through'&&end.e.move.j.arms.length<=3&&!end.e.lights)){
-    blocked=regionalExit(d,c,end,group(end.e.move.j).active);
-    if(blocked)c.reason='Çıkış dolu'
-   }
-   if(blocked){
-    c.reason||=j.ring?'Göbekte araç var':g.control==='yield'?'Yol ver':'Kavşak sırası';c.blockedBy=blocked.id;
-    if(c.lastDeny!==blocked.id){d.conflicts++;c.lastDeny=blocked.id}
-   }else{
-    d.stats.grants++;c.permit=true;c.granted=d.clock;
-    if(c.r.arrive?.port.lot&&shortLotApproach(c.r)===end)d.parking.used.set(c.r.arrive.port,c);
-    for(let i=c.idx;i<=g.last;i++){
-     const part=c.r.gates[i];claim(c,part);group(part.e.move.j).active.push({c,g:part})
-    }
-    if(pass)d.passes++
-   }
-  }
- }
-}
 function regionalMotion(d,c){
  if(backing(d,c))return;
  const {r,s,v,body:a}=c,g=r.gates[c.idx];
  if(c.bus&&stopBus(d,c)){
   c.nextS=s;c.nextV=0;c.nextBody=a;return
  }
- let room=!c.permit&&g?Math.max(0,g.line-s):Infinity,lead=null;
+ let room=Math.max(0,controlLimit(d,c,g)-s),lead=null;
  // Look along the upcoming route so followers can also see cars around
  // bends. Ignore opposite lanes and traffic on another bridge level.
  for(const t of c.near||d.cars)if(t!==c){
@@ -675,7 +536,7 @@ function regionalMotion(d,c){
   }
   const closing=c.closeUntil>d.clock&&v<1.8&&t.v<.4;
   const limit=gap-(closing?Math.min(c.gap,4.67):c.gap)-(t.bus?.9:0);
-  if(limit<room){lead=t;room=Math.max(0,limit)}
+  if(limit<room&&!separateQueue(c,t)){lead=t;room=Math.max(0,limit)}
  }
  if(c.waitAt!=null&&c.waitAt-s<room){room=Math.max(0,c.waitAt-s);lead=null;c.reason=c.r.streets?.some(t=>t.g.singleTrack&&t.line===c.waitAt)?'Dar iç yol dolu':'Park boşluğunda yol ver';c.blockedBy=c.streetWait}
  room=parkingRoom(d,c,room);
@@ -703,7 +564,7 @@ function regionalMotion(d,c){
 }
 function tickRegion(d){
  if(d.failed||!regionReady(d))return;
- launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);parkingAccess(d);regionalPermits(d);managePassing(d);planBusPasses(d);
+ indexLandings(d);launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);parkingAccess(d);regionalPermits(d);managePassing(d);planBusPasses(d);
  for(const c of d.cars)regionalMotion(d,c);
  preventContact(d);
  const active=[];d.clock++;
@@ -713,7 +574,7 @@ function tickRegion(d){
   if(c.v>stopSpeed)c.lastKind='';
   const g=c.r.gates[c.idx];
   if(g&&c.s>=g.leave-1e-6){
-   c.idx++;c.permit=c.idx<=g.last;c.ready=null;c.stopped=0;c.fullStop=false;c.rollLine=null;c.lastDeny=0;if(!c.permit)c.granted=0
+   c.idx++;c.permit=c.idx<=g.last;c.dynLine=null;c.ready=null;c.stopped=0;c.fullStop=false;c.rollLine=null;c.lastDeny=0;if(!c.permit)c.granted=0
   }
   trackZone(d,c);
   if(c.bus){

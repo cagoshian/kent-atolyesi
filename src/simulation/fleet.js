@@ -206,10 +206,11 @@ function clearWaitZones(routes){
 function conflictZone(a,b){
  // A pair can run concurrently unless its swept bodies intersect. Common
  // approaches are protected by following distance up to the stop line.
- let lastA=-1,lastB=-1,point=null;
+ let firstA=Infinity,firstB=Infinity,lastA=-1,lastB=-1,point=null;
  for(const p of a.frames)for(const q of b.frames){
   if(!overlaps(p,q,.32))continue;
   if(!point)point=mix(p.p,q.p,.5);
+  firstA=Math.min(firstA,p.s);firstB=Math.min(firstB,q.s);
   lastA=Math.max(lastA,p.s);lastB=Math.max(lastB,q.s)
  }
  if(a.b===b.b){
@@ -226,8 +227,8 @@ function conflictZone(a,b){
  }
  if(point){
   const kind=a.b===b.b?'Birleşme':a.a===b.a?'Ayrılma':'Kesişme';
-  a.conflicts.set(b,{until:lastB+.45,point,kind});
-  b.conflicts.set(a,{until:lastA+.45,point,kind})
+  a.conflicts.set(b,{from:firstA,to:lastA,until:lastB+.45,point,kind});
+  b.conflicts.set(a,{from:firstB,to:lastB,until:lastA+.45,point,kind})
  }
 }
 function flowNetwork(j,cfg){
@@ -241,6 +242,13 @@ function flowNetwork(j,cfg){
  }
  clearWaitZones(routes);
  for(let i=0;i<routes.length;i++)for(let k=0;k<i;k++)conflictZone(routes[i],routes[k]);
+ for(const r of routes){
+  const spans=[];
+  for(const [q,z] of r.conflicts)if(q.a!==r.a)spans.push({from:z.from-r.enter,to:z.to-r.enter});
+  // Only the first clear approach can be used without an internal claim.
+  const [offset]=safeStops(spans,r.leave-r.enter,lenCar);
+  if(!r.exclusive&&offset&&offset<spans[0].from)r.refuge=r.enter+offset
+ }
  return {routes,legs}
 }
 function randomStream(seed){
@@ -338,7 +346,7 @@ function resolveCrossing(f){
   if(!q||q.s<c.s)heads.set(key,c)
  }
  for(const c of heads.values()){
-  const d=Math.max(0,c.r.line-c.s);
+  const d=Math.max(0,holdPoint(c,c.r)-c.s);
   c.distance=d;c.rank=rightOfWay(c);c.eta=d/Math.max(1,c.v);
   if(redSignal(f.lights,c.r.a.arm,f.clock)){c.reason='Kırmızı ışık';continue}
   const roll=c.line.control==='stop'&&mayRoll(f,c,null);
@@ -383,17 +391,23 @@ function resolveCrossing(f){
   }
   if(blocked)continue;
   if(parallel)f.passes++;
-  c.permit=true;c.granted=f.clock;c.lastKind='';c.reason='';active.push(c);
+  c.dynLine=null;c.permit=true;c.granted=f.clock;c.lastKind='';c.reason='';active.push(c);
   f.last.set(r.b,c.line);
   f.grants.push({id:c.id,time:f.clock,from:r.a.key,to:r.b.key,stop:c.stopTicks,kind:r.x.turn,rule:c.line.control});
   if(f.grants.length>80)f.grants.shift()
+ }
+ for(const c of requests){
+  const r=c.r;
+  if(c.permit||!r.refuge||c.dynLine!=null||!movableLine(r.x,c.line.control,f.lights)||outputFull(f,c))continue;
+  const landing=bodyAt(r,r.refuge);
+  if(!f.cars.some(q=>q!==c&&overlaps(landing,q.body,.4)))c.dynLine=r.refuge
  }
 }
 function proposeMotion(f,c){
  const {r,s,v}=c;
  let room=Infinity,lead=null;
  if(!c.permit){
-  room=Math.max(0,r.line-s);
+  room=Math.max(0,holdPoint(c,r)-s);
   if(!c.reason)c.reason='Sıra bekliyor'
  }else if(f.closed.has(r.b.arm.idx)){
   room=Math.max(0,r.L-s);c.reason='Çıkış dolu'

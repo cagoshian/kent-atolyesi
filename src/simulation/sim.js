@@ -873,7 +873,7 @@ const sim=(()=>{
   if(district||regionTool)return regionLeft();
   const offset=keep?$('siteList')?.scrollTop||0:0;
   const byIssue=listMode==='issues',groups=[...new Set(issues.map(x=>x.k))];
-  left.innerHTML='<div class="sHead"><div class="heading"><h2>Yol ağı</h2><span class="badge">Beta 6.9</span></div>'+
+  left.innerHTML='<div class="sHead"><div class="heading"><h2>Yol ağı</h2><span class="badge">Beta 7</span></div>'+
    '<p>'+roads.length+' yol · '+nodes.length+' bağlantı noktası</p>'+
    '<div class="segments">'+sb('nodes','Kavşaklar','',''+(!byIssue?'on':''))+sb('issues','Denetim '+issues.length,'',byIssue?'on':'')+'</div>'+
    (byIssue?'<select id="issueType" aria-label="Uyarı türü"><option value="all">Bütün uyarılar</option>'+groups.map(k=>'<option value="'+k+'" '+(filter===k?'selected':'')+'>'+diagName[k]+' ('+issues.filter(x=>x.k===k).length+')</option>').join('')+'</select>':
@@ -1010,7 +1010,7 @@ const sim=(()=>{
     sb('apply','Uygula','check','primary full'))
  }
  function simHelp(){
-  openDialog('Trafik · Beta 6.9',
+  openDialog('Trafik · Beta 7',
    '<h3>Bölge ve tüm şehir</h3>'+tip('Bölge çiz ile en az üç köşe seçip Enter ile bitir. Tüm şehir, alan sınırı olmadan aynı yol ağını kullanır. POI ekle ile başlangıç veya varış noktası ekleyebilirsin. Bölge sınırı görünürlüğü belirler. Dışarıda başlayan, içinden geçen ve dışarıda biten seyahatler de hesaplanır. Bina içindeki POI en yakın duvarı kullanır. Kampüs, durak ve iş yeri gibi yerlere giden araçlar, ilgili noktaya en yakın uygun şeritte başlar veya varır.')+
    '<h3>Otobüs ve metro araçları</h3>'+tip('Tüm şehir veya Bölge çiz modunda Başlat ile seferler başlar. Durakları ve aradaki yolları planda Otobüs hattı ile seç. Tek yönleri, şerit oklarını, dönüş yasaklarını ve durağın yolun hangi yanında olduğunu kontrol et. Geçersiz hatlar Hat araçları bölümünde gösterilir. Bir otobüse tıklarsan sıradaki durağı ve bekleme nedenini görebilirsin.')+
    tip('Otobüsler 6,05 × 2,05 m. Ara duraklarda 15 sn bekler. Metro araçları iki yönde işler. Hat istatistikleri planlanan yolculuklara dayanır. Trafik yüzünden geciken otobüsler için yolcular yeniden dağıtılmaz.')+
@@ -1325,6 +1325,6 @@ const sim=(()=>{
  };
  track.onwheel=e=>{e.preventDefault();if(held)return;zoomAt(Math.exp(-clamp(e.deltaY*(e.deltaMode?18:1),-330,330)*.0019),...eventXY(e));draw()};
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&inSim&&playing){stop(false);showPlayer()}});
- return {neighbourhoodDemo,polygonValid,newDistrict,tickRegion,overlaps,contained,regionNetwork,regionSettings,get district(){return district},readFlows,hoopTest,trafficDemo,presetFlow,prepareFlow,tickFlow,flowSummary,get fleet(){return fleet},compile,get nodes(){return nodes},get pieces(){return pieces},get issues(){return issues},get current(){return n},get move(){return m},get samples(){return profile},get tick(){return tick},get playing(){return playing},get completed(){return completed},allowed,ensure,enter,exit,resize,key,action}
+ return {neighbourhoodDemo,polygonValid,newDistrict,tickRegion,bodyAt,overlaps,contained,regionNetwork,regionSettings,get district(){return district},readFlows,hoopTest,trafficDemo,presetFlow,prepareFlow,tickFlow,flowSummary,get fleet(){return fleet},compile,get nodes(){return nodes},get pieces(){return pieces},get issues(){return issues},get current(){return n},get move(){return m},get samples(){return profile},get tick(){return tick},get playing(){return playing},get completed(){return completed},allowed,ensure,enter,exit,resize,key,action}
 })();
 

@@ -1,8 +1,16 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-683) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-7) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7
+
+- Kesişen manevralar için araç gövdelerinin kapladığı alanlar ve bu alanların ne zaman boşaldığı hesaplanır. Uzun kollarda araç, başka bir akımın yolunu kapatmadan yaklaşabileceği noktaya kadar ilerleyebilir.
+- İki kavşak arasında bekleme yeri yoksa araç, bağlı geçişlerin ve son çıkışın uygun olmasını bekler. DUR levhasının zorunlu duruşu kendi çizgisinde uygulanır.
+- Üç kollu kavşakların öncelikli düz geçişlerinde çıkış doluluğu yeniden denetlenir. Servis yolu ve otopark çıkışları kesintisiz ana yol akışını hesaba katar.
+- Kısa ve açılı bağlantılarda önceki dönüşün kapladığı alan da bekleme çizgisi hesabına katılır. Kilitlenme denetimi aynı anda beklenen birden çok aracı izler.
+- Otoparka giren araçlar içeride kesişen veya karşı yönlü manevralar için yer açılmasını bekler. Bağımsız koridorlar aynı anda kullanılabilir.
 
 ## v3.0 Beta 6.9
 

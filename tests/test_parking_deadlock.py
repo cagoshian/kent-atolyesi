@@ -6,21 +6,52 @@ run = """({mode,seed,rate,pair,restore,limit})=>{
  const city=sim.neighbourhoodDemo();
  city.simulation.driving=mode;
  loadDoc(city);sim.enter();
- const d=sim.newDistrict([],sim.regionSettings({rate,seed,parkShare:100}));
+ const live=sim.newDistrict([],sim.regionSettings({rate,seed,parkShare:100}));
+ const d=sim.newDistrict([],live.cfg,live.net);
  const [front,rear]=pair, parked=[],reversed=[],slots=new Map();
  let yielded=false,restored=false;
  const check=(ok,why)=>{if(!ok)throw Error(mode+' tick '+d.clock+' '+why)};
- for(let i=0;i<limit;i++){
-  if(restore&&d.clock===restore.tick){
-   // Reproduce measured poses on real routes, retaining claims and the live queue.
-   pair.forEach((id,k)=>{
-    const c=d.cars.find(t=>t.id===id),[remaining,x,y,u,v]=restore.poses[k];
-    const body={...c.body,x,y,u,v,p:[x/d.px,y/d.px]};
-    Object.assign(c,{body,previous:body,s:c.r.L-remaining,v:0,still:0,
-                     reason:'Güvenlik aralığı',blockedBy:pair[1-k]});
-   });
-   restored=true;
+ // Junction scheduling changes the arrival times. Capture actual drivers and
+ // routes, then replay the measured queue independently of those timings.
+ const cars=new Map(),completed=new Set();
+ while(live.clock<limit*2&&completed.size<2){
+  sim.tickRegion(live);
+  check(!live.failed,live.failed);
+  for(const c of live.cars)if(pair.includes(c.id)){
+   if(!cars.has(c.id))cars.set(c.id,{...c});
+   check(c.r.arrive.id===cars.get(c.id).r.arrive.id,'reassigned space');
+   check(live.parking.spaces[c.r.arrive.id].hold===c.id,'lost live claim');
+   for(const t of live.cars)if(t!==c)check(!sim.overlaps(c.body,t.body,.06),'live contact')
   }
+  for(const event of live.recent)if(pair.includes(event.id)&&event.park)completed.add(event.id)
+ }
+ check(cars.size===2&&completed.size===2,'unfinished seeded trips '+[...completed]);
+ d.arrivals=false;
+ for(const [k,id] of pair.entries()){
+  const c=cars.get(id),r=c.r;
+  const space=d.parking.spaces[r.arrive.id];
+  check(!space.hold,'slot already reserved');
+  if(space.car){space.car=null;d.parking.occupied--;d.parking.left++;d.parking.types[space.slot.port.kind].used--}
+  space.hold=id;d.parking.held++;
+  const s=restore?r.L-restore.poses[k][0]:r.parkIn+(k?0:1.55);
+  const body=sim.bodyAt(r,s);
+  if(restore){
+   const [,x,y,u,v]=restore.poses[k];
+   check(Math.hypot(body.x-x,body.y-y,body.u-u,body.v-v)<.001,'changed parking geometry');
+   restored=true
+  }
+  Object.assign(c,{body,previous:body,s,idx:r.gates.length,v:0,still:0,permit:false,
+                   reason:'Güvenlik aralığı',blockedBy:pair[1-k]});
+  d.cars.push(c)
+ }
+ if(restore&&restore.order.length>1){
+  // The following vehicle must reverse before the trapped driver can move.
+  const c=d.cars[1],s=c.r.parkIn+1.65,body=sim.bodyAt(c.r,s);
+  const r={...c.r,arrive:null,parkIn:Infinity,L:s+1};
+  d.cars.push({...c,id:restore.order[0],s,r,body,previous:body,blockedBy:rear,reason:'Öndeki araç'})
+ }
+ d.total=d.cars.length;
+ for(let i=0;i<limit;i++){
   sim.tickRegion(d);
   check(!d.failed,d.failed);
   for(const c of d.cars){
@@ -59,11 +90,11 @@ run = """({mode,seed,rate,pair,restore,limit})=>{
 
 cases = [
  dict(mode='normal',seed=1,rate=7200,pair=[32,43],limit=3600,
-      restore=dict(tick=3117,order=[264,43],poses=[
+      restore=dict(order=[264,43],poses=[
        [5.0155518053,73.4760094873,50.0959347790,.3671194617,-.9301738014],
        [.6504829347,75.1035794864,52.5386616558,.0857592654,-.9963158879]])),
  dict(mode='aggressive',seed=1337,rate=1450,pair=[29,38],limit=1700,
-      restore=dict(tick=1200,order=[38],poses=[
+      restore=dict(order=[38],poses=[
        [5.6313172374,73.2622466771,44.2265011513,.2426311668,-.9701186097],
        [.4114372982,75.1197147133,45.8557303643,.0695960917,-.9975752523]]))
 ]

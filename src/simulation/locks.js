@@ -248,6 +248,10 @@ function waitCycles(d){
  for(const c of stopped.values()){
   const edges=[],q=stopped.get(c.blockedBy);
   if(q)edges.push(q);
+  if(c.waitingFor?.includes(c.blockedBy))for(const id of c.waitingFor){
+   const peer=stopped.get(id);
+   if(peer&&peer!==q)edges.push(peer)
+  }
   if(c.reason==='Güvenlik aralığı'){
    const ahead=bodyAt(c.r,Math.min(c.s+.17,c.r.L));
    for(const t of c.near||d.cars)if(t!==c&&t!==q&&stopped.has(t.id)&&overlaps(ahead,t.body,.06))edges.push(t)
@@ -332,7 +336,7 @@ function redirect(d,c){
  const next=n.gates[c.idx];
  if(!next||next.e.move.j!==g.e.move.j||next.line<c.s-.01||dist(bodyAt(n,c.s).p,c.body.p)*d.px>.01||n.streets.some(t=>t.line<c.s-.01&&t.exit>c.s))return false;
  const profile=driver(d,{id:c.id,r:n,v:0});
- Object.assign(c,{r:n,events:profile.events,section:roadSection(n,c.s),stopped:0,ready:null,rollLine:null,redirected:true,planTick:-1,blockedBy:0});
+ Object.assign(c,{r:n,dynLine:null,servedStop:null,stopGate:null,events:profile.events,section:roadSection(n,c.s),stopped:0,ready:null,rollLine:null,redirected:true,planTick:-1,blockedBy:0});
  d.stats.reroutes++;return true
 }
 // Test the previously travelled path backwards. Followers move first.

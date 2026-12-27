@@ -163,7 +163,7 @@ function launchServices(d){
   for(const run of runs){
    if(d.clock<run.due||run.loop&&run.active>=run.circuit)continue;
    const r=run.r,a=r.first;
-   if(!canStartStreet(d,r)||d.cars.some(c=>{
+   if(spawnReserved(d,r)||!canStartStreet(d,r)||d.cars.some(c=>{
     if(overlaps(c.body,a,.9))return true;
     if(c.body.level!==a.level||c.v<.5)return false;
     const x=a.x-c.body.x,y=a.y-c.body.y,front=x*c.body.u+y*c.body.v;
@@ -223,7 +223,7 @@ function finishBusTrip(d,c){
  if(c.call<run.calls.length)return false;
  if(run.loop&&d.arrivals){
   c.lap++;run.laps++;c.fullStop=false;c.merge=run.calls[0].merge||null;
-  Object.assign(c,{s:0,v:0,idx:0,permit:false,stopped:0,ready:null,still:0,rollLine:null,granted:0,body:c.r.first,previous:c.r.first,call:1,reason:'Ring devam ediyor',planTick:-1});
+  Object.assign(c,{s:0,v:0,idx:0,permit:false,dynLine:null,servedStop:null,stopGate:null,stopped:0,ready:null,still:0,rollLine:null,granted:0,body:c.r.first,previous:c.r.first,call:1,reason:'Ring devam ediyor',planTick:-1});
   return false
  }
  run.active--;d.ops.finished++;return true

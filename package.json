@@ -1,6 +1,6 @@
 {
   "name": "kent-atolyesi",
-  "version": "3.0.0-beta.6.9",
+  "version": "3.0.0-beta.7",
   "private": true,
   "description": "Geometrik yol ve şehir tasarım editörü, mikroskobik trafik simülasyonu",
   "type": "module",
