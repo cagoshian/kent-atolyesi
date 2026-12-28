@@ -269,19 +269,21 @@ function earliestArrival(c,at){
 function requestOrder(a,b){
  return b.rank-a.rank||a.since-b.since||a.c.id-b.c.id
 }
-function clearsBefore(d,c,until,t,from){
+function clearsBefore(d,c,until,t,from,proposal=null){
  if(c.s>until)return true;
- if(c.still||c.v<.8||c.wasFollowing||c.retreat||c.s<c.r.reverse||until>c.r.L||
+ if((!proposal&&(c.still||c.v<.8))||c.wasFollowing||c.retreat||c.s<c.r.reverse||until>c.r.L||
     c.aisleLimit<until||c.waitAt!=null&&c.waitAt<until)return false;
  const eta=earliestArrival(t,from);
  if(eta<.9)return false;
  for(let i=c.idx;i<c.r.gates.length;i++){
   const g=c.r.gates[i];
   if(g.line>until)break;
-  if(g.line>=c.s&&(g.mustStop&&c.servedStop!==g||g.e.lights||!c.permit))return false
+  if(g.line<c.s-.02)continue;
+  if(g.e.lights||g.mustStop&&c.servedStop!==g&&g!==proposal)return false;
+  if(proposal?i>proposal.last:!c.permit||i>c.r.gates[c.idx].last)return false
  }
- // Predict only the vehicle already moving, never extrapolate a stopped
- // line or a queue. Leave a margin for both sampling and speed variations.
+ // A new request may start from rest. Existing grants must already be
+ // in motion. Allow for sampling and variation in acceleration.
  const path=forecast(c,d.clock,until);
  return path.at(-1).s>=until&&.2*(path.length-1)+.85<eta
 }
@@ -289,6 +291,69 @@ function differentWindows(d,c,g,t,h){
  const a=g.e.zones.get(h.e),b=h.e.zones.get(g.e);
  if(!a||!b||g.e.b===h.e.b||g.e.release>2.4||h.e.release>2.4||g.e.lights||h.e.lights)return false;
  return clearsBefore(d,t,h.enter+b.to+.85,c,g.enter+a.from-.68)
+}
+// Evaluate a *particular* shared patch of two connected routes. The
+// committed driver retains priority. Its earliest possible arrival, even
+// without braking for a later stop, bounds a new crossing ahead of it.
+// Never borrow the space of a merge, an occupied exit or a partial grant.
+function linkedWindow(d,c,g,t,h){
+ const first=c.r.gates[c.idx],other=t.r.gates[t.idx];
+ if(!other||!t.permit||(!g.linkedFrom&&!h.linkedFrom)||c.bus||t.bus||g.e.lights||h.e.lights||
+    g.e.merge||h.e.merge||g.e.release>2.4||h.e.release>2.4||g.e.a===h.e.a||
+    g.e.move.j.tap||g.e.move.j.ring||c.retreat||t.retreat)return false;
+ const a=g.e.zones.get(h.e),b=h.e.zones.get(g.e);
+ if(!a||!b)return false;
+ // A stopped leader cannot promise a clearance time. A new driver
+ // may still finish a crossing before that leader can reach it.
+ const safe=(x,part,span,y,peer,band,proposal)=>{
+  const until=part.enter+span.to+.85,from=peer.enter+band.from-.68;
+  if(from<=y.s||until<=x.s||until-x.s>36||until>x.r.parkIn||
+     !clearsBefore(d,x,until,y,from,proposal))return false;
+  for(const u of d.cars){
+   if(u===x||u===y||Math.abs(u.body.x-x.body.x)>until-x.s+6||
+      Math.abs(u.body.y-x.body.y)>until-x.s+6)continue;
+   if(pathOccupied(x,u,x.s,until,.48))return false
+  }
+  return true
+ };
+ if(safe(t,h,b,c,g,a,null))return true;
+ return h!==other&&g.e.b!==h.e.b&&!c.street&&safe(c,g,a,t,h,b,first)
+}
+// Protect an old, serviceable queue head against a succession of new
+// conflicting claims. Rebuild the list every tick, never revoke a grant.
+// The queue must actually have reached the stop line. Time spent
+// braking, at a signal, or far behind a leader cannot win a claim.
+function turnDue(d,c,g){
+ // A linked request needs a gap at several successive crossings.
+ // An independent node gets longer to resolve by its normal priorities.
+ const wait=g.last>c.idx?100:180;
+ return c.still>=wait&&d.clock-c.ready>=wait&&holdPoint(c,g)-c.s<=.3&&
+    !g.e.lights&&!g.e.monitored&&!g.e.merge&&!g.e.move.a.g.o.service
+}
+function protectTurn(d,book,c,g,blocked){
+ if(c.reason||!turnDue(d,c,g)||waitsOn(book,blocked,c))return;
+ if(blocked.still>15||blocked.v<.3&&!blocked.permit)return;
+ // A stopped exit or a wait for a parking aisle must not take
+ // precedence over a driver who could actually cross now.
+ if(shortLotApproach(c.r)===c.r.gates[g.last])return;
+ for(let i=c.idx;i<=g.last;i++){
+  const part=c.r.gates[i];
+  if(!part.e.lights)book.turns.push({c,part,blocked})
+ }
+}
+function protectedTurn(book,c,g){
+ for(const owner of book.turns){
+  const h=owner.part;
+  for(let i=c.idx;i<=g.last;i++){
+   const part=c.r.gates[i];
+   if(h.e.move.j!==part.e.move.j||h.e.a===part.e.a||part.e.lights||
+      !h.e.hit.has(part.e)&&h.e.b!==part.e.b)continue;
+   // Never make a driver already blocking the claimant wait for it.
+   if(owner.blocked===c||waitsOn(book,owner.blocked,c))break;
+   return owner.c
+  }
+ }
+ return null
 }
 // A car following a queue may slow down inside a junction. In that
 // case a free-running forecast would promise the crossing too early.
@@ -351,7 +416,7 @@ function signalHold(d,c,i){
  return ticks>=rem&&rem<greenTicks-2?'Sonraki yeşili bekliyor':''
 }
 function regionalPermits(d){
- const requests=[],events=new Map(),front=new Map(),reserved=new Map(),book={waiting:new Map()};
+ const requests=[],events=new Map(),front=new Map(),reserved=new Map(),book={waiting:new Map(),turns:[]};
  const group=j=>{if(!events.has(j))events.set(j,{active:[],approaching:[]});return events.get(j)};
  const stage=(c,g)=>{
   const h=c.r.gates[g.last+1];
@@ -410,7 +475,9 @@ function regionalPermits(d){
   }
   c.ready??=d.clock;
   const rank=({priority:3,equal:2,yield:1,stop:1})[g.control]||1;
-  requests.push({c,g,list,since:c.ready,rank:rank+Math.floor((d.clock-c.ready)/140)})
+  const age=d.clock-c.ready;
+  const overdue=g.last>c.idx&&turnDue(d,c,g);
+  requests.push({c,g,list,since:c.ready,rank:overdue?8:rank+Math.floor(age/140)})
  }
  // A request may span more than one junction. Sorting each node in
  // isolation lets map / insertion order decide priority downstream.
@@ -420,7 +487,7 @@ function regionalPermits(d){
   const end=c.r.gates[g.last];
   const street=c.r.streets?.find(t=>t.line>=g.line-.02&&t.line<=end.leave+2);
   if(street&&c.street!==street){const other=streetBlock(d,c.r,street,c);if(other){c.blockedBy=other.id;c.reason="Dar yol dolu";continue}}
-  let blocked=null,pass=false;
+  let blocked=null,pass=false,timed=false;
   for(let i=c.idx;i<=g.last&&!blocked;i++){
    const part=c.r.gates[i],next=part.returnGate;
    const ahead=i>c.idx&&front.get(part.e.a);
@@ -436,6 +503,7 @@ function regionalPermits(d){
     if(part.e.merge&&t.g.e.merge&&t.g.e.b===part.e.b&&
        part.leave-part.line-(t.g.leave-t.c.s)>=c.gap+.25)continue;
     if(!c.bus&&!t.c.bus&&t.limit==null&&!part.mustStop&&!t.g.mustStop&&!part.e.merge&&!part.e.move.j.tap&&regionalGap(d,c,part,t.c,t.g)){pass=true;continue}
+    if(t.limit==null&&linkedWindow(d,c,part,t.c,t.g)){pass=true;timed=true;continue}
     (c.waitingFor??=[]).push(t.c.id);blocked??=t.c
    }
    if(!blocked&&part.e.move.a.g.o.service&&!part.e.move.b.g.o.service){
@@ -457,8 +525,13 @@ function regionalPermits(d){
    blocked=wouldBlock(d,book,c,g);
    if(blocked){d.stats.avoided++;c.reason='Geçiş alanı dolu'}
   }
+  if(!blocked&&book.turns.length){
+   const owner=protectedTurn(book,c,g);
+   if(owner){c.reason='Bekleyen kola yol ver';c.blockedBy=owner.id;d.stats.yields++;continue}
+  }
   if(!blocked&&lotApproachBlocked(d,c,end)){reserveRefuge(d,c,g,list);continue}
   if(blocked){
+   protectTurn(d,book,c,g,blocked);
    if(!c.reason||c.reason==='Çıkış dolu')reserveRefuge(d,c,g,list);
    c.reason||=j.ring?'Göbekte araç var':g.control==='yield'?'Yol ver':'Kavşak sırası';c.blockedBy=blocked.id;
    if(c.lastDeny!==blocked.id){d.conflicts++;c.lastDeny=blocked.id}
@@ -470,6 +543,7 @@ function regionalPermits(d){
     const part=c.r.gates[i];claim(c,part);group(part.e.move.j).active.push({c,g:part})
    }
    stage(c,g);
+   if(timed)d.stats.windows++;
    if(pass)d.passes++
   }
  }

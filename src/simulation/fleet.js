@@ -155,8 +155,7 @@ function driveLeg(j,l){
  }
  return leg(l,l.incoming?l.station:l.s,l.incoming?l.s:l.station)
 }
-function flowRoute(j,x,legs,cap){
- const split=wideApproaches(j).get(x);
+function flowRoute(j,x,legs,cap,split=wideApproaches(j).get(x)){
  const start=split?legs.get(x.a).concat(split.lead):legs.get(x.a),end=legs.get(x.b),px=j.size.px;
  const way=makePath([...start,...(split?.mid||x.mid).pts,...end]);
  const enter=makePath(start).L*px,L=way.L*px,leave=L-makePath(end).L*px;
@@ -238,11 +237,17 @@ function flowNetwork(j,cfg){
   const e=cfg.entries.find(c=>c.i===x.a.arm.idx);
   const r=flowRoute(j,x,legs,e?.limit||30);
   if(r.enter<lenCar*.51||r.L-r.leave<lenCar*.51)continue;
+  const alt=wideApproaches(j).get(x)?.alternate;
+  if(alt){
+   r.fork=makePath(legs.get(x.a)).L*j.size.px;
+   r.alternate=flowRoute(j,x,legs,e?.limit||30,alt)
+  }
   routes.push(r)
  }
- clearWaitZones(routes);
- for(let i=0;i<routes.length;i++)for(let k=0;k<i;k++)conflictZone(routes[i],routes[k]);
- for(const r of routes){
+ const all=routes.flatMap(r=>r.alternate?[r,r.alternate]:[r]);
+ clearWaitZones(all);
+ for(let i=0;i<all.length;i++)for(let k=0;k<i;k++)conflictZone(all[i],all[k]);
+ for(const r of all){
   const spans=[];
   for(const [q,z] of r.conflicts)if(q.a!==r.a)spans.push({from:z.from-r.enter,to:z.to-r.enter});
   // Only the first clear approach can be used without an internal claim.
@@ -257,7 +262,7 @@ function randomStream(seed){
 }
 function prepareFlow(j,cfg=localConfig(j),net=null){
  const {routes,legs}=net||flowNetwork(j,cfg);
- const state={j,cfg,lights:signalPlan(j,cfg),routes,legs,fast:quick(),passes:0,arrivals:true,net:{routes,legs},clock:0,total:0,done:0,lost:0,wait:0,waits:[],cars:[],lines:[],entries:[],last:new Map(),closed:new Set(),conflicts:0,log:[],events:[],holds:0,violations:0,blocked:0,chosen:0,focus:null,inspect:false,failed:'',grants:[],danger:null};
+ const state={j,cfg,lights:signalPlan(j,cfg),routes,legs,fast:quick(),switches:0,passes:0,arrivals:true,net:{routes,legs},clock:0,total:0,done:0,lost:0,wait:0,waits:[],cars:[],lines:[],entries:[],last:new Map(),closed:new Set(),conflicts:0,log:[],events:[],holds:0,violations:0,blocked:0,chosen:0,focus:null,inspect:false,failed:'',grants:[],danger:null};
  for(const e of cfg.entries){
   const a=j.arms[e.i],sign=localSigns(a);
   const control=e.control==='auto'?autoControl(j,a,cfg,sign):e.control;
@@ -358,6 +363,9 @@ function resolveCrossing(f){
   }
   if(d>requestRange(c,c.line.control))continue;
   if(!c.ready)c.ready=f.clock;
+  // Only a ready head at the line can claim the next gap. Its stop
+  // and signal must be satisfied before it joins the request list.
+  if(!f.lights&&!f.j.tap&&d<=.3&&c.still>=110)c.rank=4;
   requests.push(c)
  }
  const zipper=c=>f.last.get(c.r.b)===c.line&&requests.some(q=>q.r.b===c.r.b&&q.line!==c.line&&q.rank===c.rank);
@@ -370,7 +378,7 @@ function resolveCrossing(f){
   if(f.closed.has(r.b.arm.idx)){denyPass(f,c,'Çıkış dolu');continue}
   // An earlier equal-priority request must get the first usable gap.
   // Otherwise a stream on one lane could starve the adjacent lane.
-  const ahead=pending.find(q=>q.rank===c.rank&&r.conflicts.has(q.r)&&(q.r.b===r.b||f.clock-q.ready>=28));
+  const ahead=pending.find(q=>(q.rank===c.rank||q.rank===4)&&r.conflicts.has(q.r)&&(q.r.b===r.b||f.clock-q.ready>=28));
   if(ahead){denyPass(f,c,f.j.tap?'Fermuar sırası':'Geçiş sırası',ahead,r.conflicts.get(ahead.r).point);continue}
   for(const q of active){
    const zone=r.conflicts.get(q.r);
@@ -379,8 +387,15 @@ function resolveCrossing(f){
    const cause=isU?'U dönüşü için boşluk':f.j.ring&&f.cfg.mode==='ring'?'Göbekte araç var':f.j.tap?'Fermuar sırası':c.rank<2?'Yol ver':zone.kind==='Birleşme'?'Birleşme':'Çakışan dönüş';
    denyPass(f,c,cause,q,zone.point);blocked=true;break
   }
-  if(blocked){pending.push(c);continue}
-  if(outputFull(f,c)){denyPass(f,c,'Çıkış dolu');pending.push(c);continue}
+  if(blocked){
+   if(c.rank!==4||!outputFull(f,c))pending.push(c);
+   continue
+  }
+  if(outputFull(f,c)){
+   denyPass(f,c,'Çıkış dolu');
+   if(c.rank!==4)pending.push(c);
+   continue
+  }
   // Do not enter on a short time gap in the priority stream. A vehicle
   // held at an obstructed exit cannot indefinitely veto a compatible turn.
   if(!f.lights&&c.rank<3)for(const q of heads.values()){
@@ -495,6 +510,7 @@ function preventContact(f){
 function tickFlow(f){
  if(f.failed)return;
  f.clock++;issueTraffic(f);
+ if(f.fast)for(const c of f.cars)flowChoice(f,c);
  resolveCrossing(f);managePassing(f);
  for(const car of f.cars)proposeMotion(f,car);
  preventContact(f);

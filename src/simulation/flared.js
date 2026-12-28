@@ -105,28 +105,39 @@ function wideApproaches(j){
     }
     const way=makePath(lead),p=last(lead),v=vec(lead.at(-3),p);
     if(footprint(j,way,mask))break;
-    paths.push({base,lead,way,channel:{lane:entry,g,d,side:offset>0?1:-1},tip:{...lane,p,v,s:station(end)}})
+    paths.push({base,lead,way,channel:{lane:entry,g,d,length:way.L*px,side:offset>0?1:-1},tip:{...lane,p,v,s:station(end)}})
    }
    if(paths.length!==2)continue;
-   const pending=[];
-   for(const [i,x] of sorted.entries()){
-    const side=i<cut?0:1,branch=paths[side],other=paths[1-side];
+   const fit=(x,side)=>{
+    const branch=paths[side],other=paths[1-side];
     const m={...x,a:branch.tip};
     if(link)m.turn=turnOf(j,m.a,m.b);
     const opts=curves(m).filter(q=>dist(q[0],m.a.p)*px<.02&&dist(last(q),x.b.p)*px<.02);
     if(!opts.length)opts.push(straightCurve(m,.45));
     const trial=fitTurn(m,opts,branch.lead,leg(x.b,x.b.s,x.b.station),mask);
-    if(!trial||trial.bad)break;
+    if(!trial||trial.bad)return null;
     // The neighbour can remain stationary even when this car is already
     // turning. Check the entire passing sweep, not just a centreline gap.
     const parked=bodyAt({way:other.way,px},other.way.L*px-2.62);
     let clear=true;
     for(let s=Math.max(0,branch.way.L*px-9);s<trial.way.L*px;s+=.21)
      if(overlaps(parked,bodyAt({way:trial.way,px},s),.105)){clear=false;break}
-    if(!clear)break;
-    pending.push([x,{base,channel:branch.channel,lead:branch.lead,mid:trial.mid}])
+    if(!clear)return null;
+    return {base,channel:branch.channel,lead:branch.lead,mid:trial.mid}
+   };
+   const pending=sorted.map((x,i)=>fit(x,i<cut?0:1));
+   if(pending.some(p=>!p))continue;
+   // A middle movement can depart from either side if both full
+   // sweeps fit. Keep one legal movement and one destination.
+   for(const [i,x] of sorted.entries()){
+    const plan=pending[i];
+    if(!j.ring&&x.turn!=='uturn'&&
+       (x.turn==='through'||i>0&&i<sorted.length-1)){
+     plan.alternate=fit(x,i<cut?1:0)
+    }
+    plans.set(x,plan)
    }
-   if(pending.length===sorted.length){for(const [x,plan] of pending)plans.set(x,plan);break attempt}
+   break attempt
    }
   }
  }
@@ -139,4 +150,59 @@ function nextToQueue(a,b,progress){
 }
 function flareMessage(total){
  return total?tip('Geniş asfalt · '+total+' girişte farklı yönlere dönen araçlar yan yana bekleyebilir.'):''
+}
+
+// Pick the free side only before the trajectories separate. At that
+// point both versions have exactly the same position and heading.
+// A queue for the same exit is never a reason to overtake its leader.
+function freeSide(f,c,channel,move,alt,local){
+ let leader=null;
+ for(const t of c.near||f.cars){
+  if(t===c)continue;
+  const h=local?t.r:t.r.gates[t.idx],other=local?h:h?.e;
+  if(other?.channel?.lane!==channel.lane)continue;
+  const gap=h.line-t.s;
+  const fork=h.enter-other.channel.length;
+  if(gap<-.35||t.s<fork)continue;
+  if(other.channel===alt.channel)return false;
+  const x=local?other.x:other.move;
+  if(t.permit||t.bus||gap>2.4||t.v>2.2||x.b.arm===move.b.arm)return false;
+  // Don't cut across a vehicle turning further toward the free side.
+  const dir=channel.lane.v;
+  const angle=b=>Math.atan2(cross2(dir,b.v),dot(dir,b.v));
+  if((angle(move.b)-angle(x.b))*alt.channel.side<=.08)return false;
+  leader=t
+ }
+ return !!leader
+}
+function approachChoice(d,c){
+ if(c.bus||c.permit||c.street||c.retreat||c.r.pass||c.dynLine!=null)return;
+ const r=c.r,g=r.gates[c.idx],alt=g?.e.alternate;
+ if(!alt||g.linkedFrom||g.stage||g.line<c.s||c.s<r.parkOut)return;
+ const start=g.enter-g.e.a.branch.L;
+ if(start-c.s>5||start<c.s||!freeSide(d,c,g.e.channel,g.e.move,alt,false))return;
+ const i=r.sections.findIndex(s=>s.e===g.e&&s.start===g.enter);
+ if(i<1||r.sections[i-1].e!==g.e.a.branch)return;
+ const route=r.sections.map(s=>s.e);
+ route[i-1]=alt.a.branch;route[i]=alt;
+ const n=itinerary(d.net,r.origin,{route,target:r.target,leave:r.leave,arrive:r.arrive,
+   walk:r.walk,routeNo:r.routeNo,routeCount:r.routeCount});
+ const next=n.gates[c.idx];
+ if(next?.e!==alt||next.stage||next.linkedFrom||next.line<c.s||n.streets.some(t=>t.line<c.s&&t.exit>c.s))return;
+ const pose=bodyAt(n,c.s);
+ if(dist(pose.p,c.body.p)*d.px>.005||pose.u*c.body.u+pose.v*c.body.v<.9999)return;
+ for(const t of c.near||d.cars)if(t!==c&&pathOccupied({r:n},t,c.s,next.line,.12))return;
+ const profile=driver(d,{id:c.id,r:n,v:c.v});
+ c.r=n;c.events=profile.events;c.planTick=-1;c.section=roadSection(n,c.s);
+ d.stats.switches++
+}
+function flowChoice(f,c){
+ const r=c.r,alt=r.alternate;
+ if(!alt||c.permit||c.dynLine!=null||c.s>r.fork||r.fork-c.s>5||
+    !freeSide(f,c,r.channel,r.x,alt,true))return;
+ const pose=bodyAt(alt,c.s);
+ if(dist(pose.p,c.body.p)*r.px>.005||pose.u*c.body.u+pose.v*c.body.v<.9999)return;
+ if(f.cars.some(t=>t!==c&&pathOccupied({r:alt},t,c.s,alt.line,.12)))return;
+ c.r=alt;c.events=driver(f,{id:c.id,r:alt,v:c.v}).events;c.planTick=-1;
+ f.switches++
 }

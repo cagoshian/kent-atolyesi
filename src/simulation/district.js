@@ -104,6 +104,17 @@ function regionNetwork(view,cfg){
    for(const q of list)connectMovements(e,q);
    list.push(e)
   }
+  // Only the conflict engine sees the alternate curve. It adds no
+  // movement, exit, cost or shortcut to the routing graph.
+  for(const e of list.slice()){
+   if(!e.channel)continue;
+   const alt=wideApproaches(j).get(e.move).alternate;
+   if(!alt)continue;
+   const way=alt.mid,a=branches.get(alt.channel).b;
+   const q={...e,a,way,L:way.L*px,channel:alt.channel,hit:new Set(),zones:new Map(),sweep:laneSweep(way,px)};
+   for(const peer of list)connectMovements(q,peer);
+   e.alternate=q;list.push(q)
+  }
   if(list.length)crossings.set(j,list)
  }
  const spot=(key,name,p,kind,weight,extra={})=>{
@@ -435,7 +446,7 @@ function itinerary(net,origin,choice){
 }
 function newDistrict(zone,cfg,net){
  if(!net||net.source!==roads)net=regionNetwork(zone,cfg);
- return {stats:{advances:0,avoided:0,cycles:0,backups:0,cleared:0,reroutes:0,grants:0,stalled:0},ops:createOperations(net),parking:newParking(net),net,zone,cfg,riders:passengerState(cfg.seed),inCount:0,outCount:0,transit:0,fast:quick(),px:net.px,rate:cfg.rate||net.autoRate,random:randomStream(cfg.seed),routeRandom:randomStream(cfg.seed^0x68ad2731),clock:0,total:0,done:0,km:0,elapsed:0,queues:new Map(),queued:0,cars:[],passes:0,holds:0,conflicts:0,violations:0,failed:'',log:[],chosen:0,focus:null,arrivals:true,due:0,recent:[],showPoints:true}
+ return {stats:{windows:0,yields:0,switches:0,advances:0,avoided:0,cycles:0,backups:0,cleared:0,reroutes:0,grants:0,stalled:0},ops:createOperations(net),parking:newParking(net),net,zone,cfg,riders:passengerState(cfg.seed),inCount:0,outCount:0,transit:0,fast:quick(),px:net.px,rate:cfg.rate||net.autoRate,random:randomStream(cfg.seed),routeRandom:randomStream(cfg.seed^0x68ad2731),clock:0,total:0,done:0,km:0,elapsed:0,queues:new Map(),queued:0,cars:[],passes:0,holds:0,conflicts:0,violations:0,failed:'',log:[],chosen:0,focus:null,arrivals:true,due:0,recent:[],showPoints:true}
 }
 function weighted(list,rnd){
  let x=rnd()*list.reduce((s,t)=>s+t.weight,0);
@@ -584,7 +595,9 @@ function regionalMotion(d,c){
 }
 function tickRegion(d){
  if(d.failed||!regionReady(d))return;
- indexLandings(d);launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);parkingAccess(d);regionalPermits(d);managePassing(d);planBusPasses(d);
+ indexLandings(d);launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);
+ if(d.fast&&d.net.flares)for(const c of d.cars)approachChoice(d,c);
+ parkingAccess(d);regionalPermits(d);managePassing(d);planBusPasses(d);
  for(const c of d.cars)regionalMotion(d,c);
  preventContact(d);
  const active=[];d.clock++;
