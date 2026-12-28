@@ -43,6 +43,16 @@ Ağ derlenirken `laneSweep` her manevrada yönlendirilmiş gövde örnekleri ür
 
 `sweepConflicts` iki güzergâhta gövdelerin çakıştığı mesafe aralıklarını çıkarır. `clearsBefore`, hareket hâlindeki aracın bu alandan tahmini çıkışını diğer aracın azami ivmeyle ulaşabileceği en erken zamanla karşılaştırır. Önde bekleyen, takipte yavaşlayan veya ileride izinsiz bir geçişe takılabilecek araca serbest akış varsayılmaz. `requestOrder` önce öncelik ve bekleme süresinden hesaplanan sırayı, ardından istek zamanını ve araç kimliğini kullanır.
 
+### Bağlı kavşaklarda zaman ve sıra
+
+`linkedWindow` kesişen iki gövde taramasının ortak alanını kullanır. Önce izni olan aracın alanı zamanında boşaltıp boşaltamayacağını sınar. Çakışma izinli aracın ilerideki bir kavşağındaysa yeni talebin daha önce tamamlanması da denenebilir. Boşaltma tahminine 0,85 saniye eklenir. Diğer aracın azami ivmeyle en erken varışından önce bitmeyen geçiş reddedilir. Durmuş bir araç için kendiliğinden kalkacağı varsayılmaz. Tahminin yeterli olmadığı durumlarda mevcut izin sırası korunur.
+
+`turnDue` çizgide bekleyen ve geçiş istemeye hazır ilk aracı seçer. Bölgesel simülasyonda koruma bağlı geçişlerde 10 saniye, bağımsız geçişlerde 18 saniye sonra devreye girebilir. Tek kavşak görünümünde bu süre 11 saniyedir. Bu eşikler geçiş süresini garanti etmez. `protectTurn` ve `protectedTurn` her adımda çakışan yeni talepleri tekrar karşılaştırır. İzni verilmiş araçlar ve bekleyenin yolunu açması gerekenler sırada geriye alınmaz. Sayaçlardan `stats.windows` zaman hesabıyla verilen izinleri, `stats.yields` sıra koruması nedeniyle ertelenen istekleri sayar. Aynı araç birden fazla adımda ertelenebilir.
+
+### Geniş asfalt üzerinde taraf seçimi
+
+`wideApproaches` agresif modda uygun girişlerin her iki tarafı için gövde taraması yapar. İkinci eğri yalnızca çakışma hesabına eklenir. `approachChoice` ve `flowChoice` ayrım öncesinde diğer tarafı, öndeki aracın dönüş yönünü ve bekleme çizgisine kadar olan yolu denetler. Araç bulunduğu konum ve yön korunarak aynı çıkışa devam eder. Şehirde `stats.switches`, tek kavşakta `switches` gerçekleşen değişimleri sayar. Bu davranışlar `tests/test_turn_windows.py` ile sınanır.
+
 ## Otopark iç trafiği
 
 `linkAisles`, tek kapılı alanlarda da koridorları park yerleri ve birleşim noktalarında böler. Her kapıdan erişilebilen park yerlerine giden yollar en kısa yol hesabıyla bulunur. Bu düğümler kentin yol ağına eklenmez. Rota otoparkı yalnızca başlangıç veya hedef olarak kullanır. Geniş geçitlerde iki yön sağa kaydırılır, dar bağlantılarda ortak eksen kullanılır.

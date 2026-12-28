@@ -1,8 +1,15 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-71) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-72) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.2
+
+- Bağlı kavşaklarda araçların ortak alana varış ve alanı boşaltma süreleri iki geçiş sırası için de denetleniyor. Mevcut izinler korunuyor. DUR, ışık, çıkış ve araç gövdesi kontrolleri sürüyor.
+- Durma çizgisinde uzun süre bekleyen kuyruk başına, çakışan yeni talepler karşısında öncelik tanınıyor. Bağımsız hareketler kendi sıralarında devam edebiliyor.
+- Agresif modda tek şeritli geniş girişlerde araç, başka bir dönüşü bekleyen aracın yanından geçmek için ayrım öncesinde boş tarafı seçebiliyor. Tam gövde sığmalı ve aracın kendi çıkışına ulaşması mümkün olmalı. Dönüş izinleri, otopark hedefi ve proje kayıt biçimi değişmedi.
+- Bağlı geçiş, sıra koruması ve geniş asfalt davranışı için tarayıcı testleri eklendi.
 
 ## v3.0 Beta 7.1
 
