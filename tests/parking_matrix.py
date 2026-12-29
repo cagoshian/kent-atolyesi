@@ -7,7 +7,7 @@ from harness import browser_session, APP
 
 RUN = """([mode,seed,rate])=>{
  const start=performance.now();
- const cfg=sim.regionSettings({...doc.simulation.region,seed,rate,automatic:!rate});
+ const cfg=sim.regionSettings({...doc.simulation.region,seed,rate});
  const d=sim.newDistrict([],cfg,window.stressNet);
  window.stressNet=d.net;
  const setupMs=performance.now()-start;
@@ -48,9 +48,11 @@ def batch(job):
     with browser_session('parking_matrix') as h:
         if args.html != APP:
             h.p.goto(args.html.resolve().as_uri())
-        if args.city:
+        if args.neighbourhood:
+            h.E('()=>loadDoc(sim.neighbourhoodDemo())')
+        elif args.city:
             h.E('city=>loadDoc(parseDoc(city))', json.loads(args.city.read_text(encoding='utf-8')))
-        h.E('mode=>{doc.simulation={...doc.simulation,driving:mode};sim.enter()}', mode)
+        h.E('mode=>{doc.simulation={rules:[],...doc.simulation,driving:mode};sim.enter()}', mode)
         for seed in seeds:
             for rate in rates:
                 result = h.E(RUN, [mode,seed,rate])
@@ -61,7 +63,9 @@ def batch(job):
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('city',nargs='?',type=Path)
+    selection=parser.add_mutually_exclusive_group()
+    selection.add_argument('city',nargs='?',type=Path,help='project JSON, omit for the default city')
+    selection.add_argument('--neighbourhood',action='store_true')
     parser.add_argument('--html',type=Path,default=APP)
     parser.add_argument('--seeds',nargs='+',type=int,default=[1,42,5,2,3,4,6,7,8,9])
     parser.add_argument('--rates',nargs='+',type=int,default=[0,3600,7200,10000])

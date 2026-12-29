@@ -63,6 +63,16 @@ Park yerinin ayrılması kapıda öncelik oluşturmaz. `landingBlock` giriş son
 
 Tek araç genişliğindeki bağlantılar için `streetPlan` iç yol ile servis yolunu kapıda ayırır. Aracın arka kısmı kapıyı geçene kadar ortak yolun izni korunur. `streetBlock` çıkış izninden önce, kapının hemen yanında park eden bir aracın çıkışla kesişen dönüşünün tamamlanmasını bekler. Uzak bir kavşağın yoğunluğu tek başına kapıyı kapatmaz. Yoğun bir rotaya doğru aynı çıkıştan ilerleyen araç varsa, sonraki araç yerinde bekleyebilir.
 
+### Dönüş alanı ve koridor kilitleri
+
+Aynı kapıya ilerleyen iki aracın arasındaki mesafe kıvrılan bir çıkışta yanıltıcı olabilir. `turnLimit` kapının hemen önündeki takipçiyi, öndeki araç doğrulurken arka köşesinin tarayacağı alanın dışında tutar. Hesap, güzergâh boyunca 12,5 cm aralıklarla önbelleğe alınan yönlü gövde konumlarını kullanır. Konumlar güzergâha aittir. Bir aracın konumu, sıra hakkı ya da hareket izni bu önbelleğe yazılmaz.
+
+Aynı güzergâh geri döndüğünde araçlar bir kolda birbirini takip ederken öbür kolda karşı karşıya gelebilir. `aisleConflicts` iki örneğin aynı ortak kesitte birbirine yakın olması şartını arar. Park yerinden ayrılmadan önce uzun bir ortak geçide girmiş araca yer kalıp kalmadığı denetlenir. `blockedLanding` karşıdaki araç üçüncü bir aracı beklese de geçidin sonundaki doluluğu dikkate alır.
+
+`waitCycles` hem genel simülasyonda hem otopark grubunda kullanılır. Bir aracın son fren sebebi ile aynı anda bulunduğu noktada geçerli olan koridor engeli iki ayrı bağlantı olabilir. İlerideki bir bekleme çizgisi, kırmızı ışık ya da DUR beklemesi tek başına karşılıklı kilit oluşturmaz. Döngü içinde önce önündeki bağlı kesimi tamamen boşaltabilecek araç aranır. `aisleLanding` birbiriyle örtüşen çakışma aralıklarını ve durulmayacak bölümleri birleştirir. `aisleObstruction` buraya kadar gövdeyi 12 cm adımlarla sınar. Özel geçiş hakkı yalnızca o grupta ve sınırlı süreyle geçerlidir.
+
+`backPlan` kilitlenmiş bir aracın gerisinde en fazla beş araçlık bir sıra için yer arar. Otopark içindeki geri çekilme, yolculuğa başlarken park yerinden geri çıkma hareketinden ayrıdır. Plan park yerinden kalkış eğrisine dönemez, kapıdan geriye geçemez ve farklı bir otoparka uzanamaz. Varışta park yeri ayrılmış kalır. Bekleyen aracın yolu, planlanan son konumlara göre açılmıyorsa plan reddedilir. En arkadaki araçtan başlanır. Her adımda park edilmiş gövdeler ve hareket eden araçlar yeniden denetlenir. Ana yol izinleri ile `preventContact` yürürlükte kalır.
+
 ## İlerideki bakım
 
 Mevcut modül sınırlarını koruyarak test kapsamı artırılabilir. Paylaşılan küresel durumun açık fonksiyon girdilerine dönüştürülmesi ve ES modüllerine geçiş, ayrı ve kademeli bir çalışma olarak ele alınmalı. Uygulamanın tek HTML dağıtım biçimi korunabilir.

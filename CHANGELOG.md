@@ -1,8 +1,15 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-72) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-73) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.3
+
+- Otopark çıkışlarında takipçi, öndeki araç dönüşünü tamamlarken arka köşesine yer bırakıyor. Kendi üzerine dönen koridorlarda karşılıklı geçişler ayrı değerlendiriliyor.
+- Koridor önceliği ile gövde güvenliği aynı bekleme döngüsünde inceleniyor. Bir aracın öne alınması için bağlı geçidin sonuna kadar yeterli alan aranıyor.
+- Otopark içinde güvenli bir aralık açılabiliyorsa araçlar sıranın arkasından başlayarak geri çekilebiliyor. Kapı, park yeri ve çarpışma kontrolleri korunuyor.
+- Güzergâh üzerinde en yakın nokta araması hızlandırıldı. Kapı dönüşü, ters yönde karşılaşma, üçlü bekleme ve geri çekilme için testler ve yerel proje tarama aracı eklendi.
 
 ## v3.0 Beta 7.2
 
