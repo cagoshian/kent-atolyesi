@@ -245,12 +245,23 @@ function managePassing(f){
 // Curve distance and all timings below are in metres and seconds.
 function nearestTravel(r,p,lo=0,hi=r.L){
  const {pts,lens}=r.way;
- let best=Infinity,s=lo;
- for(let i=1;i<pts.length;i++){
-  if(lens[i]*r.px<lo)continue;
+ // Many aisle nodes are projected onto a small slice of a long trip.
+ // Skip the prefix, then reject segments outside the best bounding box.
+ let best=Infinity,s=lo,first=1,lastIndex=pts.length;
+ while(first<lastIndex){
+  const k=(first+lastIndex)>>1;
+  if(lens[k]*r.px<lo)first=k+1;else lastIndex=k
+ }
+ const x=p[0],y=p[1];
+ for(let i=first;i<pts.length;i++){
   if(lens[i-1]*r.px>hi)break;
-  const a=pts[i-1],b=pts[i],v=delta(b,a),t=clamp(dot(delta(p,a),v)/(dot(v,v)||1),0,1);
-  const g=dist(p,along(a,v,t));if(g<best){best=g;s=(lens[i-1]+t*(lens[i]-lens[i-1]))*r.px}
+  const a=pts[i-1],b=pts[i];
+  if(x<Math.min(a[0],b[0])-best||x>Math.max(a[0],b[0])+best||
+     y<Math.min(a[1],b[1])-best||y>Math.max(a[1],b[1])+best)continue;
+  const u=b[0]-a[0],v=b[1]-a[1];
+  const t=clamp(((x-a[0])*u+(y-a[1])*v)/(u*u+v*v||1),0,1);
+  const g=Math.hypot(x-(a[0]+u*t),y-(a[1]+v*t));
+  if(g<best){best=g;s=(lens[i-1]+t*(lens[i]-lens[i-1]))*r.px}
  }
  return {s,gap:best*r.px}
 }

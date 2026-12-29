@@ -5,7 +5,7 @@ import json
 from harness import APP, FIXTURES, browser_session
 
 with browser_session('lot_recovery') as h:
-    api = 'makePath,driver,resolveGridlock,parkingAccess,canLeaveSlot,regionalMotion,preventContact,waitCycles,releaseQueue,'
+    api = 'makePath,driver,resolveGridlock,parkingAccess,canLeaveSlot,regionalMotion,preventContact,backPlan,'
     html = APP.read_text(encoding='utf8').replace('return {neighbourhoodDemo,','return {'+api+'neighbourhoodDemo,')
     h.p.route('**/replay.html', lambda route: route.fulfill(body=html,content_type='text/html'))
     h.p.goto('http://localhost/replay.html')
@@ -54,7 +54,22 @@ with browser_session('lot_recovery') as h:
  const q={cars:[],parking:{spaces:[]},cfg:{seed:42},clock:200};
  q.cars.push(create(q,86,21.52));
  const admission=sim.canLeaveSlot(q,create(q,101,0).r,{created:1});
- return {admission,follow:trial([[33,54.87],[59,61.51]]),pair:trial([[33],[59]],true),
+ // A parked car 4.6 m behind the follower leaves no reversing room.
+ const follower=create(q,59),front=create(q,33),target=sim.bodyAt(follower.r,follower.s-4.6);
+ q.cars=[front,follower];
+ q.parking.spaces=[{car:{},slot:{p:target.p,u:[target.u,target.v],port:{g:{o:{level:0}}}}}];
+ q.px=1;
+ if(sim.backPlan(q,follower,1.2,new Map(),lot))throw Error('reversed into a stall');
+ q.parking.spaces=[];
+ if(sim.backPlan(q,follower,follower.s,new Map(),lot))throw Error('reversed across a release');
+ if(!sim.backPlan(q,follower,1.2,new Map(),lot))throw Error('free escape rejected');
+ // The leader's tail sweeps through this point even though both bodies
+ // are currently clear. The rear must stop before occupying the point.
+ const a=create(q,33,56.25),b=create(q,59,62);
+ q.cars=[a,b];q.parking.flows=new Map();
+ sim.parkingAccess(q);
+ if(b.aisleLimit>=data[59].stuck-data[59].start)throw Error('tail sweep not protected');
+ return {admission,oncoming:trial([[86],[101]],true),follow:trial([[33,54.87],[59,61.51]]),pair:trial([[33],[59]],true),
    chain:trial([[33],[59]],true,true),crossing:trial([[88,13.16020830862277],[76],[106]]),
    trapped:trial([[88],[76],[106]],true)}
 }""",paths)
@@ -67,3 +82,5 @@ with browser_session('lot_recovery') as h:
             assert not case['backed'], (name,case)
     assert results['chain']['backed'][:2]==[60,59]
     assert results['pair']['cleared']==[33,59]
+    assert results['trapped']['backed']==[106]
+    assert results['oncoming']['backed']==[101]

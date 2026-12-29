@@ -163,7 +163,7 @@ function aisleQueue(c,t){
  const front=gap>0?t:c,back=gap>0?c:t;
  return pathOccupied(back,front,back.s,Math.min(back.s+Math.abs(gap)+1,back.r.L),.22)?Math.sign(gap):0
 }
-// A stationary body can block the far end of a linked crossing even
+// An occupied far end can block a linked crossing even
 // while yielding to a third driver. The priority list alone misses it.
 function blockedLanding(c,a,z,t){
  const sweep=aisleSweep(c.r,a);
@@ -228,18 +228,21 @@ function lotList(d,lot){
 // Distance on a shared path alone cannot account for a tail swinging
 // back over the following car. Reserve only the upcoming bend, including
 // the transition past the gate. Cache poses on the route, never on cars.
+function turnPose(r,path,i){
+ const poses=path.turnPoses??=new Map();
+ if(!poses.has(i))poses.set(i,bodyAt(r,Math.min(r.L,i/8)));
+ return poses.get(i)
+}
 function turnLimit(c,t,path,peer){
  const end=Math.min(t.r.L,peer.to+t.r.len*.5,t.s+t.r.len+minSpace);
  const start=Math.floor(t.s*8),last=Math.ceil(end*8);
- const poses=peer.turnPoses??=new Map();
- const stop=Math.min(path.to,c.s+2);
- for(let i=start;i<=last;i++){
-  let b=poses.get(i);
-  if(!b){b=bodyAt(t.r,Math.min(t.r.L,i/8));poses.set(i,b)}
-  if(b.u*t.body.u+b.v*t.body.v>.995&&i>start)continue;
-  for(let s=c.s;s<=stop;s+=.22){
-   if(!overlaps(bodyAt(c.r,s),b,.28))continue;
-   stopForAisle(c,t,s-.32);break
+ const stop=Math.ceil(Math.min(path.to,c.s+2,c.aisleLimit+.32)*8);
+ for(let j=Math.floor(c.s*8);j<=stop;j++){
+  const a=turnPose(c.r,path,j);
+  for(let i=start;i<=last;i++){
+   const b=turnPose(t.r,peer,i);
+   if(i>start&&b.u*t.body.u+b.v*t.body.v>.995)continue;
+   if(overlaps(a,b,.28)){stopForAisle(c,t,j/8-.32);return}
   }
  }
 }
@@ -252,7 +255,7 @@ function aisleFollow(c,t,path,peer){
   const gap=path.gate-c.s-(peer.gate-t.s);
   if(gap>0&&gap<spacing+3&&peer.gate-t.s<5&&path.gate-c.s<11){
    stopForAisle(c,t,c.s+gap-spacing);
-   if(gap<spacing+2)turnLimit(c,t,path,peer)
+   if(gap<spacing+2&&c.aisleLimit>c.s)turnLimit(c,t,path,peer)
   }
  }
  const a=c.body,b=t.body,dx=b.x-a.x,dy=b.y-a.y;
