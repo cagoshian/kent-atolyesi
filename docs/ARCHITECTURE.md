@@ -77,7 +77,7 @@ Aynı güzergâh geri döndüğünde araçlar bir kolda birbirini takip ederken 
 
 ### Şerit birleşimi ve varışta yanaşma
 
-Aynı yolda iki farklı kesit aynı şerit düğümünde bitiyorsa `regionalMotion` sıralamayı çıkışa kalan mesafeyle yapar. Eşitlikte küçük araç kimliği öne geçer. Eğri yolun daha uzun olması yüzünden o anki doğrultuya göre yapılan ikinci bir karşılaştırma, iki araca da birbirini beklemesini söyleyebilirdi. Farklı düğümlere giden şeritler için `weaveLimit` ve `mergingFollowLimit` kullanılmaya devam eder.
+Aynı yolda iki farklı kesit aynı şerit düğümünde bitiyorsa `regionalMotion` sıralamayı çıkışa kalan mesafeyle yapar. Eşitlikte küçük araç kimliği öne geçer. Eğri yolun daha uzun olması yüzünden o anki doğrultuya göre yapılan ikinci bir karşılaştırma, iki araca da birbirini beklemesini söyleyebilirdi. Takipçi, çıkışa kalan mesafenin yanı sıra öndekinin arka köşesinin kaplayacağı alanı da kontrol eder. Farklı düğümlere giden şeritler için `weaveLimit` ve `mergingFollowLimit` her iki yönde de kullanılmaya devam eder.
 
 `approachCurb` yanaşma için kaydırdığı her parçanın eski doğrultudaki ilerlemesini kontrol eder. İlerleme önceki uzunluğun dörtte birinin altına inerse yanaşmayı o parçadan sonra başlatır. Yeterli uzunluk kalmazsa araç mevcut güzergâhını korur. `test_road_clearance.py` bu iki davranışı haritadan bağımsız sınar.
 

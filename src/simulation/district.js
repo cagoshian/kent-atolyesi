@@ -553,7 +553,11 @@ function regionalMotion(d,c){
   // A shared lane exit supplies a common distance coordinate. Comparing
   // headings as well can reverse the order on a longer, curved lane change.
   const sharedExit=(u.e.change||w.e.change)&&u.e!==w.e&&u.e.b===w.e.b&&u.e.road===w.e.road;
-  if(!sharedExit&&(u.e.change||w.e.change)){
+  const ahead=sharedExit?(u.end-s)-(w.end-t.s):Infinity;
+  const follow=ahead>0||ahead===0&&c.id>t.id;
+  // The follower still brakes for a projected rear corner. It can
+  // reach the leader's body well before the common exit.
+  if(follow&&(u.e.change||w.e.change)){
    const safe=u.e.change&&w.e.change?weaveLimit(c,t,u,w):mergingFollowLimit(c,t,u,w);
    if(safe<room){room=safe;lead=t;c.blockedBy=t.id;c.reason='Şerit değişim sırası'}
   }
@@ -562,8 +566,7 @@ function regionalMotion(d,c){
    if(safe<room){room=safe;lead=null;c.blockedBy=t.id;c.reason='Park manevrasına yol ver'}
   }
   if(sharedExit){
-   const ahead=(u.end-s)-(w.end-t.s);
-   if((ahead>0||ahead===0&&c.id>t.id)&&ahead-c.gap<room){
+   if(follow&&ahead-c.gap<room){
     lead=t;room=Math.max(0,ahead-c.gap)
    }
    continue
