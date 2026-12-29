@@ -376,7 +376,9 @@ function parkingAccess(d){
   list.sort(requestOrder);
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)assignAisle(d,list[i],list[j]);
   for(const {c} of list)if(c.clearAisle){
-   const {until,peers}=c.clearAisle;
+   const {until,peers,queue}=c.clearAisle;
+   const moving=queue?.find(t=>t.s>(t.retreat?.target??Infinity)+.001);
+   if(moving){stopForAisle(c,moving,c.s);continue}
    if(peers.has(c.aisleBlock?.id)){c.aisleLimit=until;c.aisleBlock=null}
    for(const {c:t} of list)if(c!==t&&peers.has(t.id))stopForAisle(t,c,t.s)
   }

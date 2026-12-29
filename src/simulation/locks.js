@@ -395,14 +395,27 @@ function redirect(d,c){
  d.stats.reroutes++;return true
 }
 // Test the previously travelled path backwards. Followers move first.
-// Never cross a released gate or reverse through a lot. A kerb arrival
-// can retrace its own curve only while it still holds the space.
-function backPlan(d,c,distance,plan=new Map()){
- const target=c.s-distance,r=c.r;
- const floor=Math.max(r.parkOut||0,(r.gates[c.idx-1]?.leave??-3)+2.6,c.street?.line??0);
- if(c.bus||c.parkTicks||c.v>.1||c.retreat||plan.has(c)||plan.size>=5||target<floor||
-   r.pass||c.reason==='Kırmızı ışık')return false;
- if(c.s>=r.parkIn&&(r.arrive.port.lot||d.parking.spaces[r.arrive.id].hold!==c.id))return false;
+// A lot retreat is confined to the current internal lane. Never undo
+// the extraction from a stall, cross a driveway or lose a slot claim.
+function retreatAisle(c){
+ const r=c.r;
+ if(r.outbound&&c.s<r.parkOut)return r.outbound;
+ if(r.inbound&&c.s>=r.parkIn)return r.inbound;
+ return null
+}
+function backPlan(d,c,distance,plan=new Map(),lot=null){
+ const target=c.s-distance,r=c.r,path=retreatAisle(c);
+ if((path?.lot??null)!==lot||c.bus||c.parkTicks||c.v>.1||c.retreat||
+    plan.has(c)||plan.size>=5||r.pass||c.reason==='Kırmızı ışık'||c.reverseAfter>d.clock)return false;
+ const released=(r.gates[c.idx-1]?.leave??-3)+2.6;
+ let floor=Math.max(r.parkOut||0,released,c.street?.line??0);
+ if(path){
+  if(path.out){
+   if(c.s>path.gate||c.street)return false;
+   floor=Math.max(r.reverse+.2,released)
+  }else floor=Math.max(floor,path.gate+r.len*.5)
+ }
+ if(target<floor||c.s>=r.parkIn&&d.parking.spaces[r.arrive.id].hold!==c.id)return false;
  plan.set(c,target);
  for(let s=c.s;s>target;){
   s=Math.max(target,s-.2);
@@ -412,7 +425,7 @@ function backPlan(d,c,distance,plan=new Map()){
    if(q===c||!overlaps(b,q.body,.06))continue;
    if(!plan.has(q)){
     if(q.still<20||b.u*q.body.u+b.v*q.body.v<.85||(q.body.x-b.x)*b.u+(q.body.y-b.y)*b.v>0)return false;
-    if(!backPlan(d,q,s-target+.85,plan))return false
+    if(!backPlan(d,q,s-target+.85,plan,lot))return false
    }
    if(overlaps(b,bodyAt(q.r,plan.get(q)),.06))return false
   }
@@ -426,9 +439,13 @@ function releaseQueue(d,group){
   if(!winner||winner.reason!=='Güvenlik aralığı'&&winner.reason!=='Çıkış dolu'||c.reverseAfter>d.clock)continue;
   // Back the follower away, never push the leader into a closing gap.
   if(c.s>=c.r.parkIn&&followsIntoParking(winner,c))continue;
+  const path=retreatAisle(c),ahead=retreatAisle(winner);
+  if(path&&path.lot!==ahead?.lot)continue;
+  const end=path?aisleLanding(winner,ahead,group):0;
   for(const gap of [1.2,2.5,4,5.7,8]){
    const plan=new Map();
-   if(!backPlan(d,c,gap,plan))continue;
+   if(!backPlan(d,c,gap,plan,path?.lot))continue;
+   if(path&&aisleObstruction(winner,ahead,end,d.cars,plan))continue;
    const back=bodyAt(c.r,plan.get(c));
    let safe=true;
    for(let s=winner.s+.2;s<=Math.min(winner.r.L,winner.s+6);s+=.25){
@@ -437,12 +454,19 @@ function releaseQueue(d,group){
    }
    if(!safe)continue;
    const cost=plan.size*5+gap+(c.permit?3:0)+(c.street?2:0);
-   if(!best||cost<best.cost)best={cost,plan,winner};
+   if(!best||cost<best.cost)best={cost,plan,winner,end};
    break
   }
  }
  if(!best)return false;
- const {plan,winner}=best;
+ const {plan,winner,end}=best;
+ if(end){
+  grantAisle(d,winner,end,group);
+  // The manoeuvre is not clear until the rear of the queue has moved.
+  // Hold the winner at its original station while opening the gap.
+  winner.clearAisle.queue=[...plan.keys()];
+  winner.clearAisle.expires+=170
+ }
  let next=null;
  for(const [c,target] of [...plan].reverse()){
   c.reverseAfter=d.clock+600;c.retreat={target,next,winner:winner.id,until:d.clock+170,origin:c.s};next=c;
