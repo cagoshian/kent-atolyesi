@@ -76,13 +76,15 @@ function aisleConflicts(r,a,q,b){
  // Two samples on a common bend may have very different headings
  // when compared several metres apart. Match their local tangents at
  // the same station before treating them as separate streams.
- const shared=new Set();
+ const shared=new Map();
  for(const p of left)for(const t of right){
   if(!p.backing&&!t.backing&&Math.abs(p.x-t.x)<.4&&Math.abs(p.y-t.y)<.4&&p.u*t.u+p.v*t.v>.94){
-   shared.add(p);shared.add(t)
+   shared.set(p,t.s);shared.set(t,p.s)
   }
  }
- const following=(p,t)=>shared.has(p)&&shared.has(t)||
+ // On a folded route both bodies can belong to the shared path but
+ // be on opposite legs of its hairpin. Compare local station as well.
+ const following=(p,t)=>Math.abs(shared.get(p)-t.s)<spacing&&Math.abs(shared.get(t)-p.s)<spacing||
   !p.backing&&!t.backing&&p.u*t.u+p.v*t.v>.94;
  const pairs=sweepConflicts(left,right,following,1.2);
  // Keep crossings together when either trajectory lacks a safe landing.
@@ -129,7 +131,14 @@ function canLeaveSlot(d,r,job){
   if(b?.lot!==a.lot)continue;
   if(pathOccupied({r},t,0,a.landing,.4))return false;
   for(const z of aisleConflicts(r,a,t.r,b)){
-   if(z.a.from>a.landing+.6||t.s>z.b.to+.42)continue;
+   if(t.s>z.b.to+.42)continue;
+   // Do not launch into a single-file return leg if a committed
+   // vehicle must pass this stall before there is room to queue.
+   if(z.a.from>a.landing+.6){
+    if(aisleStop(a,z.a.from)<a.landing+spacing&&t.s>aisleStop(b,z.b.from)&&
+       z.b.to-t.s>spacing&&z.a.to-z.a.from>spacing)return false;
+    continue
+   }
    if(t.s>aisleStop(b,z.b.from)-1||earliestArrival(t,z.b.from)<4.5||
       t.s>=b.from&&d.clock-job.created<60||t.permit&&aisleStop(b,z.b.from)<=b.line)return false
   }
@@ -199,6 +208,24 @@ function lotList(d,lot){
  if(!flows.has(lot))flows.set(lot,[]);
  return flows.get(lot)
 }
+// Distance on a shared path alone cannot account for a tail swinging
+// back over the following car. Reserve only the upcoming bend, including
+// the transition past the gate. Cache poses on the route, never on cars.
+function turnLimit(c,t,path,peer){
+ const end=Math.min(t.r.L,peer.to+t.r.len*.5,t.s+t.r.len+minSpace);
+ const start=Math.floor(t.s*8),last=Math.ceil(end*8);
+ const poses=peer.turnPoses??=new Map();
+ const stop=Math.min(path.to,c.s+2);
+ for(let i=start;i<=last;i++){
+  let b=poses.get(i);
+  if(!b){b=bodyAt(t.r,Math.min(t.r.L,i/8));poses.set(i,b)}
+  if(b.u*t.body.u+b.v*t.body.v>.995&&i>start)continue;
+  for(let s=c.s;s<=stop;s+=.22){
+   if(!overlaps(bodyAt(c.r,s),b,.28))continue;
+   stopForAisle(c,t,s-.32);break
+  }
+ }
+}
 // In a bend the leader may already point across the follower. Measure
 // the remaining distance to its body on the follower's own curve.
 function aisleFollow(c,t,path,peer){
@@ -206,8 +233,10 @@ function aisleFollow(c,t,path,peer){
  if(path.out&&peer.out&&path.port===peer.port){
   // Measure the final approach along the bend, not a tangent.
   const gap=path.gate-c.s-(peer.gate-t.s);
-  if(gap>0&&gap<spacing+3&&peer.gate-t.s<5&&path.gate-c.s<11)
-   stopForAisle(c,t,c.s+gap-spacing)
+  if(gap>0&&gap<spacing+3&&peer.gate-t.s<5&&path.gate-c.s<11){
+   stopForAisle(c,t,c.s+gap-spacing);
+   if(gap<spacing+2)turnLimit(c,t,path,peer)
+  }
  }
  const a=c.body,b=t.body,dx=b.x-a.x,dy=b.y-a.y;
  if(dx*dx+dy*dy>100||dx*a.u+dy*a.v<1.5||dx*b.u+dy*b.v<.3)return;
