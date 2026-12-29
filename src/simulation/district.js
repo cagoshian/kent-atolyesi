@@ -201,13 +201,22 @@ function regionNetwork(view,cfg){
      for(let u=1;u<Math.min(L,clearance(l,last(l.pts)));u+=.57)row.push({u,b:bodyAt({way:l.way,px},L-u)})
     }
     if(e.a.branch){
-     const {L,way}=e.a.branch;
-     for(let u=1;u<L;u+=.42)row.push({u,b:bodyAt({way,px},L-u)})
+     const {L,way,a}=e.a.branch;
+     // A flare is only the last section of the incoming lane. An
+     // opposing exit may cross the common feeder *before* the fork.
+     // Trace it upstream too, without treating siblings as opponents.
+     for(let u=1;u<L;u+=.42)row.push({u,b:bodyAt({way,px},L-u)});
+     for(const l of links)if(l.b===a&&!l.change){
+      const length=l.way.L*px;
+      const span=Math.min(length,43-L,clearance(l,last(l.pts)));
+      for(let t=0;t<span;t+=.42)row.push({u:L+t,b:bodyAt({way:l.way,px},length-t),feeder:true})
+     }
     }
     approaches.set(e.a,row)
    }
    e.release=2.4;
   }
+  const touches=(t,b,pad)=>(!t.feeder||t.b.u*b.u+t.b.v*b.v<-.45)&&overlaps(t.b,b,pad);
   for(const e of list){
    const sweep=e.sweep.slice(),incoming=[];
    // Short links can leave a vehicle still turning through the previous
@@ -228,20 +237,36 @@ function regionNetwork(view,cfg){
    for(const l of links)if(l.a===e.b&&!l.change){
     for(let u=.5;u<Math.min(l.way.L*px,clearance(l,l.pts[0]));u+=.57){
      const b=bodyAt({way:l.way,px},u);sweep.push(b);
-     for(const [v,row] of approaches)if(row.some(t=>overlaps(t.b,b,.35)))e.release=Math.max(e.release,u+2.4)
+     for(const [v,row] of approaches)if(row.some(t=>touches(t,b,.35)))e.release=Math.max(e.release,u+2.4)
     }
    }
    for(const [v,row] of approaches){
     // Both sibling sweeps were tested against the other waiting body at the line.
     if(v.branch&&v.branch.channel.lane===e.channel?.lane&&v!==e.a)continue;
     let wait=0;
-    if(v!==e.a&&incoming.length)for(const {u,b} of row)
-     if(incoming.some(a=>overlaps(a,b,.35)))wait=Math.max(wait,u+.55);
-    for(const {u,b} of row)if(sweep.some(a=>overlaps(a,b,.12)))wait=Math.max(wait,u+.35);
+    if(v!==e.a&&incoming.length)for(const t of row)
+     if(incoming.some(a=>touches(t,a,.35)))wait=Math.max(wait,t.u+.55);
+    for(const t of row)if(sweep.some(a=>touches(t,a,.12)))wait=Math.max(wait,t.u+.35);
     if(wait>0&&(v!==e.a||wait>5.8)){
      v.stopBack=Math.max(v.stopBack||0,wait);
      for(const other of list)if(other.a===v){e.hit.add(other);other.hit.add(e)}
     }
+   }
+  }
+  // If the stop moved upstream of a fork, its approach now forms part
+  // of the reserved movement. Keep a second, converging queue clear of
+  // this prefix as well. Snapshot the limits to avoid order dependence.
+  const prefixes=new Map();
+  for(const [v,row] of approaches)if(v.branch&&v.stopBack>v.branch.L)
+   prefixes.set(v,row.filter(t=>t.u<=v.stopBack));
+  for(const [v,prefix] of prefixes)for(const [w,row] of approaches){
+   if(v===w||w.branch?.channel.lane===v.branch.channel.lane)continue;
+   let wait=0;
+   for(const t of row)if(prefix.some(q=>overlaps(t.b,q.b,.35)))wait=Math.max(wait,t.u+.55);
+   if(!wait)continue;
+   w.stopBack=Math.max(w.stopBack||0,wait);
+   for(const e of list)if(e.a===v)for(const q of list)if(q.a===w){
+    e.hit.add(q);q.hit.add(e)
    }
   }
  }

@@ -53,6 +53,8 @@ Ağ derlenirken `laneSweep` her manevrada yönlendirilmiş gövde örnekleri ür
 
 `wideApproaches` agresif modda uygun girişlerin her iki tarafı için gövde taraması yapar. İkinci eğri yalnızca çakışma hesabına eklenir. `approachChoice` ve `flowChoice` ayrım öncesinde diğer tarafı, öndeki aracın dönüş yönünü ve bekleme çizgisine kadar olan yolu denetler. Araç bulunduğu konum ve yön korunarak aynı çıkışa devam eder. Şehirde `stats.switches`, tek kavşakta `switches` gerçekleşen değişimleri sayar. Bu davranışlar `tests/test_turn_windows.py` ile sınanır.
 
+Geniş kola ayrılan yaklaşımda `regionNetwork`, karşı yönden çıkan araçlarla çakışmayı ayrımın öncesindeki ortak şerit boyunca da denetler. Bu nedenle bir bekleme çizgisi ayrımın gerisine taşınırsa o çizgi ile kavşak arasındaki ortak bölüm, yan kol kuyruklarının durma alanı hesaplanırken de dikkate alınır. Sınırlar ikinci taramadan önce bir kez alınır. Öncelik veya bekleme yeri, kolların hesaplama sırasına bağlı kalmaz. `tests/test_flare_clearance.py` yerleşik şehirde birbirini bekleyen iki farklı araç grubunu bu yaklaşımla sınar.
+
 ## Otopark iç trafiği
 
 `linkAisles`, tek kapılı alanlarda da koridorları park yerleri ve birleşim noktalarında böler. Her kapıdan erişilebilen park yerlerine giden yollar en kısa yol hesabıyla bulunur. Bu düğümler kentin yol ağına eklenmez. Rota otoparkı yalnızca başlangıç veya hedef olarak kullanır. Geniş geçitlerde iki yön sağa kaydırılır, dar bağlantılarda ortak eksen kullanılır.
