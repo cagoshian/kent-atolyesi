@@ -163,12 +163,29 @@ function aisleQueue(c,t){
  const front=gap>0?t:c,back=gap>0?c:t;
  return pathOccupied(back,front,back.s,Math.min(back.s+Math.abs(gap)+1,back.r.L),.22)?Math.sign(gap):0
 }
+// A stationary body can block the far end of a linked crossing even
+// while yielding to a third driver. The priority list alone misses it.
+function blockedLanding(c,a,z,t){
+ const sweep=aisleSweep(c.r,a);
+ const first=Math.max(c.s,z.from);
+ const start=Math.max(0,Math.floor((first-a.from)*(sweep.length-1)/(a.to-a.from||1)));
+ for(let i=start;i<sweep.length&&sweep[i].s<=z.to+.38;i++){
+  if(overlaps(sweep[i],t.body,.22))return true
+ }
+ return false
+}
 function assignAisle(d,x,y,trial=false){
  const c=x.c,t=y.c,a=x.path,b=y.path;
  if(c===t)return;
  for(const z of aisleConflicts(c.r,a,t.r,b)){
   if(c.s>z.a.to+.42||t.s>z.b.to+.42)continue;
   const left=aisleStop(a,z.a.from),right=aisleStop(b,z.b.from);
+  if(!trial){
+   if(t.s>=z.b.from-.4&&left-c.s<spacing&&c.s<z.a.from+.4&&
+      blockedLanding(c,a,z.a,t))stopForAisle(c,t,left);
+   if(c.s>=z.a.from-.4&&right-t.s<spacing&&t.s<z.b.from+.4&&
+      blockedLanding(t,b,z.b,c))stopForAisle(t,c,right)
+  }
   if(c.aisleLimit<=left||t.aisleLimit<=right)continue;
   const committed=(c,h,line)=>c.s>line+.01||(h.out?line===0:
    (c.permit||c.street?.g===h.port.g)&&line<=h.line);
@@ -187,8 +204,8 @@ function assignAisle(d,x,y,trial=false){
   // After clearing the doorway an outbound leader cannot be asked
   // to wait for someone behind it to take the same exit.
   if(a.out&&b.out&&a.port===b.port&&(c.s>=a.gate||t.s>=b.gate))continue;
-  if(c.clearAisle?.until>=left&&!other){stopForAisle(t,c,right);continue}
-  if(t.clearAisle?.until>=right&&!own){stopForAisle(c,t,left);continue}
+  if(c.clearAisle?.peers.has(t.id)&&c.clearAisle.until>=left&&!other){stopForAisle(t,c,right);continue}
+  if(t.clearAisle?.peers.has(c.id)&&t.clearAisle.until>=right&&!own){stopForAisle(c,t,left);continue}
   const order=aisleQueue(c,t);
   if(order){
    // Keep following through curved shared sections. The leading car
@@ -279,30 +296,56 @@ function landingBlock(d,c,a,list){
  }
  return null
 }
-// A vehicle yielding at a branch may itself be queued behind another
-// movement. Re-arbitrate a circular wait only if a complete escape to a
-// free holding position exists. The rest of the loop retains its brakes.
-// This never bypasses the public-road yield, signal or contact checks.
-function clearAisleCycle(d,list){
- const waiting=new Map();
- for(const x of list)if(x.c.still>=10&&x.c.aisleBlock)waiting.set(x.c,x);
- for(const c of waiting.keys()){
-  const loop=new Set();
-  let t=c;
-  while(waiting.has(t)&&!loop.has(t)){
-   loop.add(t);t=t.aisleBlock
+// The next safe holding station must clear the whole connected set of
+// conflicts. One car length can still end *inside* a long crossing.
+function aisleLanding(c,path,loop){
+ let end=Math.min(path.to,c.s+spacing);
+ const spans=path.blocks.slice();
+ for(const t of loop){
+  if(c===t)continue;
+  const peer=activeAisle(t);
+  if(peer?.lot!==path.lot)continue;
+  for(const z of aisleConflicts(c.r,path,t.r,peer)){
+   if(t.s>z.b.to+.42||c.s>z.a.to+.42)continue;
+   spans.push({from:aisleStop(path,z.a.from),to:z.a.to+.42})
   }
-  if(t!==c)continue;
-  for(const x of list){
-   const u=x.c,a=x.path;
-   if(!loop.has(u)||u.s<a.from)continue;
-   let until=Math.min(a.to,u.s+spacing);
-   for(const z of a.blocks)if(z.from<until)until=Math.min(a.to,Math.max(until,z.to+.35));
-   if(list.some(y=>y.c!==u&&pathOccupied(u,y.c,u.s,until,.14)))continue;
-   u.clearAisle={until,expires:d.clock+100};
-   u.aisleBlock=null;u.aisleLimit=until;
-   for(const v of loop)if(v!==u)stopForAisle(v,u,v.s);
-   return
+ }
+ for(const z of spans.sort((a,b)=>a.from-b.from)){
+  if(z.from>end)break;
+  end=Math.min(path.to,Math.max(end,z.to+.35))
+ }
+ return end
+}
+// Never promote a driver on the strength of a clear first few metres.
+// At the end of a driveway include the trailing half of the vehicle.
+function aisleObstruction(c,path,until,others,targets){
+ const end=until===path.to?Math.min(c.r.L,until+c.r.len*.5):until;
+ for(const t of others){
+  if(c===t)continue;
+  const b=targets?.has(t)?bodyAt(t.r,targets.get(t)):t.body;
+  if(Math.abs(c.body.x-b.x)>end-c.s+8||Math.abs(c.body.y-b.y)>end-c.s+8)continue;
+  for(let s=c.s;s<end;){
+   s=Math.min(s+.12,end);
+   if(overlaps(bodyAt(c.r,s),b,.12))return t
+  }
+ }
+ return null
+}
+function grantAisle(d,c,until,loop){
+ c.clearAisle={until,peers:new Set(loop.map(t=>t.id)),expires:d.clock+Math.ceil(100+(until-c.s)*10)};
+ c.aisleBlock=null;c.aisleLimit=until;
+ for(const t of loop)if(t!==c)stopForAisle(t,c,t.s)
+}
+function clearAisleCycle(d,list){
+ const members=new Set(list.map(x=>x.c));
+ for(const loop of waitCycles(d,list.map(x=>x.c),10)){
+  if(!loop.every(c=>members.has(c)&&!c.retreat&&!c.clearAisle))continue;
+  for(const {c,path} of list){
+   if(!loop.includes(c)||c.s<path.from||!c.aisleBlock||!loop.includes(c.aisleBlock))continue;
+   const until=aisleLanding(c,path,loop);
+   if(aisleObstruction(c,path,until,d.cars))continue;
+   grantAisle(d,c,until,loop);
+   break
   }
  }
 }
@@ -332,9 +375,10 @@ function parkingAccess(d){
   for(const x of list)for(const y of list)if(x!==y)aisleFollow(x.c,y.c,x.path,y.path);
   list.sort(requestOrder);
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)assignAisle(d,list[i],list[j]);
-  for(const {c} of list)if(c.clearAisle&&c.aisleLimit<c.clearAisle.until){
-   if(list.some(y=>y.c!==c&&pathOccupied(c,y.c,c.s,c.clearAisle.until,.14)))c.clearAisle=null;
-   else {c.aisleLimit=c.clearAisle.until;c.aisleBlock=null}
+  for(const {c} of list)if(c.clearAisle){
+   const {until,peers}=c.clearAisle;
+   if(peers.has(c.aisleBlock?.id)){c.aisleLimit=until;c.aisleBlock=null}
+   for(const {c:t} of list)if(c!==t&&peers.has(t.id))stopForAisle(t,c,t.s)
   }
   if(d.clock%10===0&&list.length>1)clearAisleCycle(d,list)
  }

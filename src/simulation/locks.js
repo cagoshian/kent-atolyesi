@@ -293,13 +293,16 @@ function kerbLimit(c,t){
 }
 // Rebuild the wait graph from stationary, current constraints. Ignore
 // downstream tails, red lights, timed bus dwells and intentional stops.
-function waitCycles(d){
+function waitCycles(d,cars=d.cars,minStill=30){
  const stopped=new Map(),links=new Map(),groups=[];
- for(const c of d.cars)if(c.still>=30&&!c.parkTicks&&!c.retreat&&!(c.pauseUntil>d.clock)&&
-  c.reason!=='Kırmızı ışık'&&c.reason!=='DUR'&&c.blockedBy)stopped.set(c.id,c);
+ for(const c of cars)if(c.still>=minStill&&!c.parkTicks&&!c.retreat&&!(c.pauseUntil>d.clock)&&
+  c.reason!=='Kırmızı ışık'&&c.reason!=='DUR'&&(c.blockedBy||c.aisleBlock&&c.aisleLimit<=c.s+.05))stopped.set(c.id,c);
  for(const c of stopped.values()){
   const edges=[],q=stopped.get(c.blockedBy);
   if(q)edges.push(q);
+  // A contact brake can mask a simultaneous priority wait. Only record
+  // constraints at the current station, not reservations further ahead.
+  if(c.aisleLimit<=c.s+.05&&c.aisleBlock!==q&&stopped.has(c.aisleBlock?.id))edges.push(c.aisleBlock);
   if(c.waitingFor?.includes(c.blockedBy))for(const id of c.waitingFor){
    const peer=stopped.get(id);
    if(peer&&peer!==q)edges.push(peer)
