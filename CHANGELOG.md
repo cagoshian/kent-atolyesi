@@ -10,6 +10,7 @@ Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzl
 - Koridor önceliği ile gövde güvenliği aynı bekleme döngüsünde inceleniyor. Bir aracın öne alınması için bağlı geçidin sonuna kadar yeterli alan aranıyor.
 - Otopark içinde güvenli bir aralık açılabiliyorsa araçlar sıranın arkasından başlayarak geri çekilebiliyor. Kapı, park yeri ve çarpışma kontrolleri korunuyor.
 - Agresif modda geniş girişin ikiye ayrıldığı noktanın gerisinde de karşı yönden gelen araçların kapladığı alan taranıyor. Dar açıyla birleşen yan kolların bekleme çizgileri, dönüşü tamamlayan aracın yolu boş kalacak şekilde hesaplanıyor.
+- Aynı şeride birleşen iki aracın geçiş sırası, ortak çıkışa kalan yol uzunluğuna göre belirleniyor. Virajda sağa yanaşırken güzergâh kendi üzerine katlanırsa araç son güvenli kesimde yanaşıyor.
 - Güzergâh üzerinde en yakın nokta araması hızlandırıldı. Kapı dönüşü, ters yönde karşılaşma, üçlü bekleme ve geri çekilme için testler ve yerel proje tarama aracı eklendi.
 
 ## v3.0 Beta 7.2

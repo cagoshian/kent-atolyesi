@@ -75,6 +75,12 @@ Aynı güzergâh geri döndüğünde araçlar bir kolda birbirini takip ederken 
 
 `backPlan` kilitlenmiş bir aracın gerisinde en fazla beş araçlık bir sıra için yer arar. Otopark içindeki geri çekilme, yolculuğa başlarken park yerinden geri çıkma hareketinden ayrıdır. Plan park yerinden kalkış eğrisine dönemez, kapıdan geriye geçemez ve farklı bir otoparka uzanamaz. Varışta park yeri ayrılmış kalır. Bekleyen aracın yolu, planlanan son konumlara göre açılmıyorsa plan reddedilir. En arkadaki araçtan başlanır. Her adımda park edilmiş gövdeler ve hareket eden araçlar yeniden denetlenir. Ana yol izinleri ile `preventContact` yürürlükte kalır.
 
+### Şerit birleşimi ve varışta yanaşma
+
+Aynı yolda iki farklı kesit aynı şerit düğümünde bitiyorsa `regionalMotion` sıralamayı çıkışa kalan mesafeyle yapar. Eşitlikte küçük araç kimliği öne geçer. Eğri yolun daha uzun olması yüzünden o anki doğrultuya göre yapılan ikinci bir karşılaştırma, iki araca da birbirini beklemesini söyleyebilirdi. Farklı düğümlere giden şeritler için `weaveLimit` ve `mergingFollowLimit` kullanılmaya devam eder.
+
+`approachCurb` yanaşma için kaydırdığı her parçanın eski doğrultudaki ilerlemesini kontrol eder. İlerleme önceki uzunluğun dörtte birinin altına inerse yanaşmayı o parçadan sonra başlatır. Yeterli uzunluk kalmazsa araç mevcut güzergâhını korur. `test_road_clearance.py` bu iki davranışı haritadan bağımsız sınar.
+
 ## İlerideki bakım
 
 Mevcut modül sınırlarını koruyarak test kapsamı artırılabilir. Paylaşılan küresel durumun açık fonksiyon girdilerine dönüştürülmesi ve ES modüllerine geçiş, ayrı ve kademeli bir çalışma olarak ele alınmalı. Uygulamanın tek HTML dağıtım biçimi korunabilir.

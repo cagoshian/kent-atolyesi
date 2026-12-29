@@ -550,7 +550,10 @@ function regionalMotion(d,c){
   // cars side by side into the same lane. Agree on their order before
   // their bodies touch, even if they followed different routes here.
   const u=c.section,w=t.section;
-  if(u.e.change||w.e.change){
+  // A shared lane exit supplies a common distance coordinate. Comparing
+  // headings as well can reverse the order on a longer, curved lane change.
+  const sharedExit=(u.e.change||w.e.change)&&u.e!==w.e&&u.e.b===w.e.b&&u.e.road===w.e.road;
+  if(!sharedExit&&(u.e.change||w.e.change)){
    const safe=u.e.change&&w.e.change?weaveLimit(c,t,u,w):mergingFollowLimit(c,t,u,w);
    if(safe<room){room=safe;lead=t;c.blockedBy=t.id;c.reason='Şerit değişim sırası'}
   }
@@ -558,7 +561,7 @@ function regionalMotion(d,c){
    const safe=Math.min(kerbLimit(c,t),parkingFollowLimit(c,t));
    if(safe<room){room=safe;lead=null;c.blockedBy=t.id;c.reason='Park manevrasına yol ver'}
   }
-  if(u.e.b===w.e.b&&u.e!==w.e&&(u.e.change||w.e.change)&&u.e.road===w.e.road){
+  if(sharedExit){
    const ahead=(u.end-s)-(w.end-t.s);
    if((ahead>0||ahead===0&&c.id>t.id)&&ahead-c.gap<room){
     lead=t;room=Math.max(0,ahead-c.gap)

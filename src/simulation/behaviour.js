@@ -21,18 +21,32 @@ function approachCurb(ps,sections,px){
  // Fit the entire pull-over in free kerb space. A last-moment lateral
  // jump next to a parked car can swing the rear into opposing traffic.
  const free=a?Math.abs(a.centers[nearestRow(a,q.s)]-q.s)*px-4.6:Infinity;
- const run=Math.min(13,tail.end-start-.35,free);
+ let run=Math.min(13,tail.end-start-.35,free);
  if(run<2.5)return;
  const copy=ps.slice();
  const target=Math.max(0,(outer(g,d,q.s)-dot(delta(last(ps),at(g,q.s)),unit(frame(g,q.s).n)))*d*px-1.08);
- const offset=Math.min(target,1.6,run*.113);
- let s=0;
- for(let i=ps.length-1;i>0&&s<run;i--){
+ // Inside a tight corner successive normals can cross. Keep only the
+ // usable approach after that corner and ease in again from zero.
+ const shifts=[];
+ for(let s=0,i=ps.length-1;i>0&&s<run;i--){
   const u=vec(copy[i-1],copy[i]),n=[-u[1],u[0]];
   const t=transitionProject(g,copy[i]).s;
   const room=(outer(g,d,t)-dot(delta(copy[i],at(g,t)),unit(frame(g,t).n)))*d*px-1.04;
-  const shift=Math.max(0,Math.min(room,offset))*easeRoad(1-s/run);
-  ps[i]=along(copy[i],n,shift/px);s+=dist(copy[i],copy[i-1])*px
+  shifts.push({i,s,n,room:Math.max(0,room)});
+  s+=dist(copy[i],copy[i-1])*px
+ }
+ for(;;){
+  const offset=Math.min(target,1.6,run*.113);
+  for(const h of shifts)ps[h.i]=run<2.5||h.s>=run?copy[h.i]:
+    along(copy[h.i],h.n,Math.min(h.room,offset)*easeRoad(1-h.s/run)/px);
+  if(run<2.5)return;
+  let limit=run;
+  for(const {i,s} of shifts){
+   const step=delta(copy[i],copy[i-1]);
+   if(dot(delta(ps[i],ps[i-1]),step)<.25*dot(step,step)){limit=s;break}
+  }
+  if(limit>=run)return;
+  run=limit
  }
 }
 function roadRank(g){
