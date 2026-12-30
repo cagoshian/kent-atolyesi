@@ -56,6 +56,9 @@ function streetPlan(r){
   const next=r.streets[i+1];
   t.end=Math.min(r.L,next?.line??Infinity,t.exit+1.15);
   t.out=bodyAt(r,t.end);
+  // Two vehicles cannot share a row if the leader needs the next
+  // narrow section. It may have to meet an oncoming car in the refuge.
+  t.finalRow=(!next||next.g!==t.g)&&r.parkIn>t.end&&r.L>t.end+spacing;
   t.capacity=next&&next.g===t.g?1+Math.max(0,Math.floor((next.line-t.exit)/6.4)):1;
   // Hold before any intersection which has no storage before this row.
   for(let k=r.gates.length-1;k>=0;k--){
@@ -64,7 +67,7 @@ function streetPlan(r){
   }
  }
 }
-function streetBlock(d,r,t,c){
+function streetBlock(d,r,t,c,turn=null){
  let booked=0;
  for(const q of d.cars){
   if(q===c)continue;
@@ -104,6 +107,20 @@ function streetBlock(d,r,t,c){
     for(let s=c.s;s<=Math.min(c.r.L,c.s+15);s+=.4)if(overlaps(bodyAt(c.r,s),q.body,.22)){pass=false;break}
     if(pass)continue
    }
+   // One aged departure may follow a moving leader on a long final
+   // stretch. Both routes must have storage, aligned travel and no
+   // intervening refuge. The follower cannot lead a third departure.
+   if(turn&&t.finalRow&&v.finalRow&&!t.g.singleTrack&&t.exit-t.line>26&&
+      t.dir===v.dir&&q.s>=v.line+12&&q.v>.8&&!q.retreat&&!q.bus&&
+      !q.followedRow&&booked===0){
+    const ahead=nearestTravel(r,q.body.p,0,t.end).s;
+    const pose=bodyAt(r,ahead);
+    if(ahead>14&&ahead+spacing<t.end&&pose.u*q.body.u+pose.v*q.body.v>.94&&
+       Math.hypot(pose.x-q.body.x,pose.y-q.body.y)<1.2){
+     turn.leader=q;turn.contested=true;
+     booked++;continue
+    }
+   }
    if(v.dir!==t.dir||!c||v.end>=q.r.L-.1||t.end>=r.L-.1||++booked>=t.capacity||q.s<v.line+9)return q
   }
   const b=q.body,a=t.out;
@@ -113,14 +130,31 @@ function streetBlock(d,r,t,c){
  }
  return null
 }
-function canStartStreet(d,r){
+function takeRow(d,c,t){
+ c.street=t;c.since=null;
+ c.followedRow=t.finalRow&&d.cars.some(q=>q!==c&&q.street?.dir===t.dir&&q.street.keys.some(k=>t.keys.includes(k)));
+ if(c.followedRow)d.stats.pairs=(d.stats.pairs||0)+1
+}
+function originTurn(d,r,job){
+ const t=r.streets[0];
+ if(r.outbound||!t||t.g.singleTrack||t.line>7||d.clock-job.created<150||
+    r.gates[0]?.line<t.line+spacing||t.keys.some(k=>d.dispatch.turns.has(k)))return null;
+ return {t,contested:false}
+}
+function canStartStreet(d,r,turn=null){
  if(!r.streets)streetPlan(r);
  const t=r.streets[0];
  if(!t||t.line>7)return true;
- if(streetBlock(d,r,t,null))return false;
+ if(streetBlock(d,r,t,null,turn))return false;
  for(const q of d.cars){
   const v=q.r.streets?.find(h=>h.exit>q.s);
-  if(v&&v.keys.some(k=>t.keys.includes(k))&&v.line-q.s<10)return false;
+  if(q!==turn?.leader&&v&&v.keys.some(k=>t.keys.includes(k))&&v.line-q.s<10){
+   // Never revoke an existing claim, push a moving car past its braking
+   // limit or start into the body of a car waiting at the opposite end.
+   if(!turn||q.street||q.permit||q.bus||q.retreat||q.s+q.v*q.v/(2*q.brakeRate)>v.line+.001||
+      pathOccupied({r},q,0,t.end,.45))return false;
+   turn.contested=true
+  }
   if(Math.hypot(q.body.x-r.first.x,q.body.y-r.first.y)>22)continue;
   for(let s=0;s<Math.min(13,r.L);s+=1.4)if(overlaps(bodyAt(r,s),q.body,.45))return false
  }
@@ -151,7 +185,10 @@ function streetTraffic(d){
    const h=c.r.gates[c.idx];
    if(h&&t.line===h.line&&c.s<=h.line+.01){c.permit=false;c.granted=0;c.blockedBy=q.id;c.reason=t.g.singleTrack?'Dar iç yol dolu':'Park boşluğunda yol ver'}
   }
-  else{c.street=t;c.since=null}
+  else{
+   takeRow(d,c,t);
+   for(const key of t.keys)d.dispatch?.turns.delete(key)
+  }
  }
 }
 // Protect the swept merging path of a kerb departure, even against a
@@ -530,7 +567,7 @@ function resolveGridlock(d){
 // Jobs stay in the original queue with their destination and parking claim.
 function pressure(d){
  if(d.clock%10&&d.busy)return;
- const counts=new Map(),busy=new Set();
+ const counts=d.backlog=new Map(),busy=new Set();
  if(d.cars.length<24){d.busy=busy;return}
  for(const c of d.cars){
   const h=c.r.gates[c.idx];

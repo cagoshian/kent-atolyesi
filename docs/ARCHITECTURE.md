@@ -49,6 +49,18 @@ Ağ derlenirken `laneSweep` her manevrada yönlendirilmiş gövde örnekleri ür
 
 `turnDue` çizgide bekleyen ve geçiş istemeye hazır ilk aracı seçer. Bölgesel simülasyonda koruma bağlı geçişlerde 10 saniye, bağımsız geçişlerde 18 saniye sonra devreye girebilir. Tek kavşak görünümünde bu süre 11 saniyedir. Bu eşikler geçiş süresini garanti etmez. `protectTurn` ve `protectedTurn` her adımda çakışan yeni talepleri tekrar karşılaştırır. İzni verilmiş araçlar ve bekleyenin yolunu açması gerekenler sırada geriye alınmaz. Sayaçlardan `stats.windows` zaman hesabıyla verilen izinleri, `stats.yields` sıra koruması nedeniyle ertelenen istekleri sayar. Aynı araç birden fazla adımda ertelenebilir.
 
+### Girişten önce başlayan ortak alan
+
+Bir geçişin ilk gövde örneği zaten ortak alandaysa `sharedStart` yaklaşımı durma çizgisine kadar geri tarar. Yarım metre aralıklı örneklerde 0,32 m güvenlik payıyla her noktanın diğer araç tarafından en son hangi konumda işgal edildiği saklanır. `differentWindows` ve `linkedWindow` izin isterken iki aracın o anki konumuna göre bu aralığı daraltır. Önbellek güzergâh, geçiş ve tarama sonuna bağlıdır. Geçici sollama eğrileri önbelleğe girmez.
+
+### Kalkış sırası ve dar sokaklar
+
+`regionArrivals` bekleme süresini talebin oluştuğu adımdan sayar. 15 saniyeyi geçen kalkış kuyrukları kendi aralarında en eski talebe göre sıralanır. Sıranın başı 8 saniye sonra hâlâ kalkamıyorsa saniyede bir kez ilk sekiz talep arasında farklı bir ilk hareket aranır. Başta bekleyen aynı araç en çok iki kez geçilebilir. Park yerinden çıkışlar bağımsız rezervasyonlarını korur.
+
+`originTurn` park sırası nedeniyle daralan yolun başında bekleyen araca bir sonraki güvenli aralıkta öncelik verebilir. Önceden alınmış izinleri, durmak için yeterli mesafesi olmayan sürücüyü veya dolu bir çıkışı geçersiz kılamaz. Yarışmalı kalkıştan sonra sıradaki geçiş yol trafiğine bırakılır. Sadece uzun son kesimde, her iki araç için de çıkışta yer varsa hareketli bir lideri tek araç izleyebilir. Ara bekleme ceplerinde ve tek şeritli servis yollarında bu istisna uygulanmaz.
+
+`pressure` her saniye kavşağa yakın bekleyen araçları sayar. Beş veya daha fazla bekleyen varsa kalkış sınırlaması sürer. Daha küçük bir kuyruk uzun bir duruş nedeniyle kavşağı meşgul gösteriyorsa `departurePressure` en az 30 saniyedir bekleyenlere kavşak başına 30 saniyede bir kalkış hakkı tanıyabilir. Yakındaki dolu girişler ve bağlı geçişler ayrıca kontrol edilir. Sayaçlar yalnızca başarılı kalkışta güncellenir.
+
 ### Geniş asfalt üzerinde taraf seçimi
 
 `wideApproaches` agresif modda uygun girişlerin her iki tarafı için gövde taraması yapar. İkinci eğri yalnızca çakışma hesabına eklenir. `approachChoice` ve `flowChoice` ayrım öncesinde diğer tarafı, öndeki aracın dönüş yönünü ve bekleme çizgisine kadar olan yolu denetler. Araç bulunduğu konum ve yön korunarak aynı çıkışa devam eder. Şehirde `stats.switches`, tek kavşakta `switches` gerçekleşen değişimleri sayar. Bu davranışlar `tests/test_turn_windows.py` ile sınanır.

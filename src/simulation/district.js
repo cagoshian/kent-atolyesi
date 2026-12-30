@@ -478,6 +478,44 @@ function weighted(list,rnd){
  for(const t of list){x-=t.weight;if(x<=0)return t}
  return last(list)
 }
+// Dispatch is part of a district, not a property of shared map geometry.
+// A driveway competes for the next uncommitted opening. After winning a
+// contested start, let a waiting road user take the next turn on that row.
+function departureOrder(d){
+ d.dispatch??={turns:new Set(),meter:new Map()};
+ const queues=[...d.queues];
+ const credit=([v,q])=>v.lot?d.clock:q[0].created;
+ // Order only long-waiting building queues. A saturated origin cannot
+ // repeatedly win a newly free lane by its insertion order in the map.
+ const old=queues.filter(pair=>d.clock-credit(pair)>=150);
+ if(old.length<2)return queues;
+ old.sort((a,b)=>credit(a)-credit(b)||a[1][0].id-b[1][0].id);
+ let k=0;
+ return queues.map(pair=>d.clock-credit(pair)>=150?old[k++]:pair)
+}
+function departurePressure(d,r,job){
+ if(!d.busy.size)return null;
+ const gates=r.gates.filter(g=>d.busy.has(g.e.move.j));
+ if(!gates.length)return null;
+ if(r.outbound){
+  if(gates.some(g=>g.line<r.parkOut+spacing))return false;
+  return d.cars.some(c=>c.r.outbound?.port===r.leave.port&&c.s<c.r.parkOut+spacing)?false:null
+ }
+ // A local spillback still closes the origin. Farther away, allow a
+ // metered departure if the route has room to wait off the junctions.
+ if(d.clock-job.created<300)return false;
+ for(const g of gates){
+  if(d.dispatch.meter.get(g.e.move.j)>d.clock||d.backlog.get(g.e.move.j)>=5)return false;
+  if(g.line<spacing*4||g.linkedFrom&&r.gates[0].last>=r.gates.indexOf(g)){
+   // Close the actual backed-up arm, not every arm of the same junction.
+   if(d.cars.some(c=>c.r.gates[c.idx]?.e.a===g.e.a))return false
+  }
+ }
+ return gates
+}
+function departureMovement(job){
+ return job.choice.route.find(e=>e.move)||job.choice.route[0]
+}
 function regionArrivals(d){
  if(!d.net.origins.length)return;
  if(d.arrivals&&d.clock>=d.due){
@@ -490,20 +528,30 @@ function regionArrivals(d){
   d.due=d.clock+Math.max(1,Math.round((.4+1.2*d.random())*36000/d.rate))
  }
  pressure(d);
- for(const [vertex,queue] of d.queues){
-  // Stalls are independent origins. An obstructed reverse manoeuvre
-  // must not block an unrelated row. Oldest eligible job goes first.
-  for(let i=0;i<(vertex.lot?queue.length:1);i++){
-   const job=queue[i],r=itinerary(d.net,job.origin,job.choice),a=r.first;
-   // A distant queue must not lock a whole car park. If a route
-   // is saturated, allow one driver to approach an otherwise free
-   // exit. A queue at the mouth itself still prevents a new start.
-   if(d.busy.size&&r.gates.some(g=>d.busy.has(g.e.move.j))){
-    if(!r.outbound||r.gates.some(g=>g.line<r.parkOut+spacing&&d.busy.has(g.e.move.j)))continue;
-    if(d.cars.some(c=>c.r.outbound?.port===vertex&&c.s<c.r.parkOut+spacing))continue
+ // Release cleared rows before a new departure and through traffic
+ // compete on this tick, not halfway through the grant pass.
+ for(const c of d.cars)if(c.street&&c.s>=c.street.exit-.001)c.street=null;
+ for(const [vertex,queue] of departureOrder(d)){
+  const head=queue[0];
+  // FIFO within a movement. A different movement may use an otherwise
+  // wasted opening, at most once per probe, without changing a booking.
+  const probe=!vertex.lot&&!head.choice.leave&&queue.length>1&&(head.skips||0)<2&&
+    d.clock-head.created>=80&&d.clock%10===head.id%10;
+  const limit=vertex.lot?queue.length:probe?Math.min(8,queue.length):1;
+  const tried=probe?new Set():null;
+  for(let i=0;i<limit;i++){
+   const job=queue[i];
+   if(tried){
+    const move=departureMovement(job);
+    if(tried.has(move)||job.choice.leave)continue;
+    tried.add(move)
    }
+   const r=itinerary(d.net,job.origin,job.choice),a=r.first;
+   const metered=departurePressure(d,r,job);
+   if(metered===false)continue;
+   const turn=originTurn(d,r,job);
    if(spawnReserved(d,r))continue;
-   if((r.leave||d.parking.merging?.length)&&!departureClear(d,r)||!canStartStreet(d,r)||!canPullOut(d,r,job)||d.ops.slots.some(q=>overlaps(q.at,a,1.8)))continue;
+   if((r.leave||d.parking.merging?.length)&&!departureClear(d,r)||!canStartStreet(d,r,turn)||!canPullOut(d,r,job)||d.ops.slots.some(q=>overlaps(q.at,a,1.8)))continue;
    let full=false;
    // A through vehicle may already be committed to the berth at a
    // mid-block address. Keep the departure in its driveway until it clears.
@@ -524,7 +572,20 @@ function regionArrivals(d){
    }
    if(full)continue;
    queue.splice(i,1);if(!queue.length)d.queues.delete(vertex);d.queued--;
+   if(metered){
+    for(const g of metered)d.dispatch.meter.set(g.e.move.j,d.clock+300);
+    d.stats.metered=(d.stats.metered||0)+1
+   }
+   if(i&&!vertex.lot){
+    head.skips=(head.skips||0)+1;
+    d.stats.alternateStarts=(d.stats.alternateStarts||0)+1
+   }
+   if(turn?.contested){
+    for(const key of turn.t.keys)d.dispatch.turns.add(key);
+    d.stats.originTurns=(d.stats.originTurns||0)+1
+   }
    d.cars.push(driver(d,{...releaseSpace(d,job,r),id:job.id,r,created:job.created,born:d.clock,body:a,previous:a,s:0,v:Math.min(3.7,r.limits[0],Math.sqrt(4*(r.gates[0]?.line??10))),idx:0,permit:false,still:0,stopped:0,reason:'',blockedBy:0}))
+   if(turn?.contested)takeRow(d,last(d.cars),turn.t);
    break
   }
  }

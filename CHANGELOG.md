@@ -1,8 +1,15 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-73) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-74) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.4
+
+- Kavşağa yaklaşırken araç gövdelerinin ortak alana giriş noktası hesaba katılıyor. Bağlı kavşaklar da aynı kontrolü kullanıyor. Güzergâh geometrisi tekrar kullanılabiliyor, her izin talebinde araçların güncel konumları denetleniyor.
+- Dar sokaklarda uzun süredir bekleyen kalkışlara güvenli bir geçiş fırsatı veriliyor. Mevcut geçiş hakkı, fren mesafesi ve bekleme ceplerinin kapasitesi korunuyor.
+- Kuyruk başı bir dönüşü beklerken farklı bir hareket için sınırlı sayıda kalkış yapılabiliyor. Uzak bir kavşaktaki bekleme uzarsa uygun araçlar aralıklarla yola çıkabiliyor.
+- Yerleşik Ada kentinde tohum 12 ile görülen çift izin ve kalkış sırası için regresyon testleri eklendi. Stres testinde park oranı ile süre seçilebiliyor. Başlangıç noktalarındaki bekleme ve yoldaki duruşlar ayrı ölçülüyor.
 
 ## v3.0 Beta 7.3
 

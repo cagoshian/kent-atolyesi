@@ -287,10 +287,54 @@ function clearsBefore(d,c,until,t,from,proposal=null){
  const path=forecast(c,d.clock,until);
  return path.at(-1).s>=until&&.2*(path.length-1)+.85<eta
 }
+// A sweep cut at its first sample can extend upstream of the manoeuvre.
+// Cache geometry by itinerary and gate, never the answer to a grant request.
+// For each approach sample keep the LAST peer station touching its body.
+// After that station the owner has cleared this part of the approach.
+const entrySweeps=new WeakMap();
+function entrySweep(r,g,until){
+ // One gate can act as either approach or peer with different ends.
+ // A temporary bus pass changes bodyAt even if the gate is unchanged.
+ let ends;
+ if(!r.pass){
+  let gates=entrySweeps.get(r);
+  if(!gates)entrySweeps.set(r,gates=new WeakMap());
+  ends=gates.get(g);
+  if(!ends)gates.set(g,ends=new Map());
+  if(ends.has(until))return ends.get(until)
+ }
+ const poses=[];
+ for(let s=g.line;s<until;s+=.5)poses.push({s,body:bodyAt(r,s)});
+ poses.push({s:until,body:bodyAt(r,until)});
+ const table={poses,pairs:new WeakMap()};
+ ends?.set(until,table);
+ return table
+}
+function sharedStart(c,g,t,h,a,b){
+ const from=g.enter+a.from-.68,until=h.enter+b.to+.85;
+ if(a.from>=.05||Math.max(c.s,g.line)>=from||t.s>until)return from;
+ const approach=entrySweep(c.r,g,from),peer=entrySweep(t.r,h,until);
+ let spans=approach.pairs.get(peer);
+ if(!spans){
+  spans=[];
+  for(const p of approach.poses){
+   for(let j=peer.poses.length-1;j>=0;j--){
+    const q=peer.poses[j];
+    if(!overlaps(p.body,q.body,.32))continue;
+    spans.push({s:p.s,last:q.s});
+    break
+   }
+  }
+  approach.pairs.set(peer,spans)
+ }
+ // Include the half-metre sample containing each car's current station.
+ for(const z of spans)if(z.s+.5>=c.s&&z.last+.5>=t.s)return Math.max(c.s,z.s);
+ return from
+}
 function differentWindows(d,c,g,t,h){
  const a=g.e.zones.get(h.e),b=h.e.zones.get(g.e);
  if(!a||!b||g.e.b===h.e.b||g.e.release>2.4||h.e.release>2.4||g.e.lights||h.e.lights)return false;
- return clearsBefore(d,t,h.enter+b.to+.85,c,g.enter+a.from-.68)
+ return clearsBefore(d,t,h.enter+b.to+.85,c,sharedStart(c,g,t,h,a,b))
 }
 // Evaluate a *particular* shared patch of two connected routes. The
 // committed driver retains priority. Its earliest possible arrival, even
@@ -306,7 +350,7 @@ function linkedWindow(d,c,g,t,h){
  // A stopped leader cannot promise a clearance time. A new driver
  // may still finish a crossing before that leader can reach it.
  const safe=(x,part,span,y,peer,band,proposal)=>{
-  const until=part.enter+span.to+.85,from=peer.enter+band.from-.68;
+  const until=part.enter+span.to+.85,from=sharedStart(y,peer,x,part,band,span);
   if(from<=y.s||until<=x.s||until-x.s>36||until>x.r.parkIn||
      !clearsBefore(d,x,until,y,from,proposal))return false;
   for(const u of d.cars){
