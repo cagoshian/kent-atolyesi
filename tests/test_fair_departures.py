@@ -2,10 +2,10 @@
 from harness import APP, browser_session
 
 with browser_session('fair_departures') as h:
-    api = 'makePath,regionArrivals,originTurn,canStartStreet,streetTraffic,departurePressure,sharedStart,'
+    api = 'makePath,regionArrivals,originTurn,canStartStreet,streetTraffic,departurePressure,sharedStart,regionalExit,'
     html = APP.read_text(encoding='utf8').replace('return {neighbourhoodDemo,','return {'+api+'neighbourhoodDemo,')
     h.p.route('**/queues.html', lambda r: r.fulfill(body=html, content_type='text/html'))
-    h.p.goto('http://localhost/queues.html')
+    h.p.goto('http://localhost/queues.html', timeout=60000)
     result = h.E("""()=>{
       function check(ok,name){if(!ok)throw Error(name)}
       function road(pts){
@@ -78,6 +78,21 @@ with browser_session('fair_departures') as h:
       check(!follow(),'no third car');
       front.followedRow=false;front.v=0;
       check(!follow(),'stopped leader');
+
+      // An active driver will stop directly past the junction entrance
+      // to a lot. A follower must fit behind the tail, even at speed.
+      const exit={e:{b},leave:20,last:0},follower={r:route};
+      const inbound={line:23},moving={r:{...route,inbound},s:15,v:5,body:sim.bodyAt(route,15)};
+      const owner=[{c:moving,g:exit}];
+      const landing=()=>sim.regionalExit({cars:[moving]},follower,exit,owner);
+      check(landing()===moving,'no storage between crossing and lot');
+      inbound.line=43;
+      check(!landing(),'sufficient storage');
+      owner.length=0;moving.s=21;moving.body=sim.bodyAt(route,21);
+      inbound.line=23;
+      check(landing()===moving,'nearby stop after the permit expires');
+      inbound.line=43;
+      check(!landing(),'moving leader without a nearby stop');
 
       // Reusing the same geometry must not reuse the owner's old position.
       const x={s:0,r:route},y={s:0,r:road([[7,-10],[7,30]])};

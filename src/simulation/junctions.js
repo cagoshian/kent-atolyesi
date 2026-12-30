@@ -424,6 +424,11 @@ function regionalExit(d,c,g,active){
  let needed=c.r.len*.5+minSpace,owner=null;
  for(const t of active){
   if(t.c===c||t.limit!=null||t.g.e.b!==outlet||t.c.s>=t.g.leave+t.c.r.len*.5+minSpace)continue;
+  // A driver admitted to the driveway can still have to stop at its
+  // mouth. Reserve the tail of that stop before sending a follower
+  // through the same outlet, even while the leader is accelerating.
+  const a=t.c.r.inbound;
+  if(a&&a.line-t.g.leave<needed+t.c.r.len+minSpace&&t.c.s<=a.line+.01)return t.c;
   needed+=t.c.r.len+minSpace;owner=t.c
  }
  const next=c.r.gates[g.last+1];
@@ -437,7 +442,9 @@ function regionalExit(d,c,g,active){
  }
  for(const t of d.cars){
   if(t===c||Math.abs(pos.x-t.body.x)>span+7||Math.abs(pos.y-t.body.y)>span+7)continue;
-  if(t.v>3.1&&!t.wasFollowing&&t.body.u*pos.u+t.body.v*pos.v>.6)continue;
+  const entrance=t.r.inbound;
+  if(t.v>3.1&&!t.wasFollowing&&t.body.u*pos.u+t.body.v*pos.v>.6&&
+     (!entrance||t.s>entrance.line+.01||entrance.line-t.s>span+spacing))continue;
   if(probes.some(b=>overlaps(b,t.body,.45)))return t
  }
  return null

@@ -77,6 +77,8 @@ Park yerinin ayrılması kapıda öncelik oluşturmaz. `landingBlock` giriş son
 
 Tek araç genişliğindeki bağlantılar için `streetPlan` iç yol ile servis yolunu kapıda ayırır. Aracın arka kısmı kapıyı geçene kadar ortak yolun izni korunur. `streetBlock` çıkış izninden önce, kapının hemen yanında park eden bir aracın çıkışla kesişen dönüşünün tamamlanmasını bekler. Uzak bir kavşağın yoğunluğu tek başına kapıyı kapatmaz. Yoğun bir rotaya doğru aynı çıkıştan ilerleyen araç varsa, sonraki araç yerinde bekleyebilir.
 
+Bir otopark ağzı kavşak çıkışına yakınsa `regionalExit` öndeki araç durduğunda kalan mesafeyi de sınar. Aynı çıkışı kullanacak takipçinin arkası kavşağı boşaltamıyorsa izin ertelenir. Öndeki aracın kavşak izni sona erdiğinde, giriş çizgisine yaklaşan gövde hızından bağımsız olarak çıkış taramasında kalır.
+
 ### Dönüş alanı ve koridor kilitleri
 
 Aynı kapıya ilerleyen iki aracın arasındaki mesafe kıvrılan bir çıkışta yanıltıcı olabilir. `turnLimit` kapının hemen önündeki takipçiyi, öndeki araç doğrulurken arka köşesinin tarayacağı alanın dışında tutar. Hesap, güzergâh boyunca 12,5 cm aralıklarla önbelleğe alınan yönlü gövde konumlarını kullanır. Konumlar güzergâha aittir. Bir aracın konumu, sıra hakkı ya da hareket izni bu önbelleğe yazılmaz.

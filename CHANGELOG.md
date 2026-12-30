@@ -6,6 +6,7 @@ Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzl
 
 ## v3.0 Beta 7.4
 
+- Kavşaktan hemen sonra otopark girişi varsa, öndeki araç kapıda durduğunda kavşağı kapatacak takipçi girişte bekliyor.
 - Kavşağa yaklaşırken araç gövdelerinin ortak alana giriş noktası hesaba katılıyor. Bağlı kavşaklar da aynı kontrolü kullanıyor. Güzergâh geometrisi tekrar kullanılabiliyor, her izin talebinde araçların güncel konumları denetleniyor.
 - Dar sokaklarda uzun süredir bekleyen kalkışlara güvenli bir geçiş fırsatı veriliyor. Mevcut geçiş hakkı, fren mesafesi ve bekleme ceplerinin kapasitesi korunuyor.
 - Kuyruk başı bir dönüşü beklerken farklı bir hareket için sınırlı sayıda kalkış yapılabiliyor. Uzak bir kavşaktaki bekleme uzarsa uygun araçlar aralıklarla yola çıkabiliyor.
