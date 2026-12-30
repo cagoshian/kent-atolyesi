@@ -568,9 +568,11 @@ function resolveGridlock(d){
 function pressure(d){
  if(d.clock%10&&d.busy)return;
  const counts=d.backlog=new Map(),busy=new Set();
+ const queued=d.queuedStreets=new Set();
  if(d.cars.length<24){d.busy=busy;return}
  for(const c of d.cars){
   const h=c.r.gates[c.idx];
+  for(const t of c.r.streets)if(c.s<t.exit&&t.line-c.s<spacing*2)queued.add(t.g);
   if(!h||c.still<30||h.line-c.s>65||c.pauseUntil>d.clock||h.e.lights)continue;
   const j=h.e.move.j,n=(counts.get(j)||0)+1;
   counts.set(j,n);

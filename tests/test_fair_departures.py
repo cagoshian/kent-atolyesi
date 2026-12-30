@@ -33,6 +33,11 @@ with browser_session('fair_departures') as h:
       check(d.queued===3&&d.queues.get(a)[0]===head&&head.skips===2,'bounded bypass');
       d.backlog.set(j,1);
       check(!sim.departurePressure(d,route,{created:d.clock-1}),'young queue');
+      const narrow={};route.streets=[{g:narrow}];d.queuedStreets=new Set([narrow]);
+      check(sim.departurePressure(d,route,head)===false,'do not overfill an occupied narrow street');
+      d.queuedStreets=new Set([{}]);
+      check(sim.departurePressure(d,route,head)!==false,'unrelated street remains open');
+      route.streets=[];
       sim.regionArrivals(d);
       check(d.cars[0]?.id===1&&d.stats.metered===1,'remote queue relief');
       check(sim.departurePressure(d,route,head)===false,'cooldown');

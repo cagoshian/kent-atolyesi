@@ -504,6 +504,9 @@ function departurePressure(d,r,job){
  // A local spillback still closes the origin. Farther away, allow a
  // metered departure if the route has room to wait off the junctions.
  if(d.clock-job.created<300)return false;
+ // With several narrow rows only admit an extra departure into a
+ // clear street. A free driveway alone cannot drain the next refuge.
+ if(r.streets.some(t=>d.queuedStreets?.has(t.g)))return false;
  for(const g of gates){
   if(d.dispatch.meter.get(g.e.move.j)>d.clock||d.backlog.get(g.e.move.j)>=5)return false;
   if(g.line<spacing*4||g.linkedFrom&&r.gates[0].last>=r.gates.indexOf(g)){
