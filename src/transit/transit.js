@@ -23,7 +23,10 @@ function readServiceIds(d,j){
    }
   }
   if(o.k==='busStop'){
-   if(Number.isFinite(q.iconPct)&&q.iconPct>0)o.iconPct=Math.round(clamp(q.iconPct,10,200));
+   // In RC1 and earlier, zero or an absent size inherited the map scale.
+   // Resolve that inheritance once so only the stop owns the saved value.
+   const pct=Number.isFinite(q.iconPct)&&q.iconPct>0?q.iconPct:j.busStopPct;
+   o.iconPct=Number.isFinite(pct)?Math.round(clamp(pct,10,200)):100;
    const road=ids.get(q.rid);
    o.rid=(road?.k==='road'||road?.k==='dirt')?road.id:0;o.side=q.side===-1?-1:1;o.at=num(q.at,0,1,.5)
   }
@@ -91,12 +94,8 @@ function serviceRow(o){
  return '<button class="serviceRow" data-act="openService" data-i="'+o.id+'"><b style="background:'+o.tone+'">'+esc(o.code)+'</b><span>'+esc(serviceTitle(o))+'<small>'+(error?'Bağlantı eksik':linkedStops(o).length+(o.k==='bus'?' durak':' istasyon')+' · '+o.headway+' dk')+'</small></span>'+icon('arrow')+'</button>'
 }
 // Keep the road anchor, catchment and service path independent of map styling.
-// Zero on a stop inherits the plan setting, including stops in older projects.
-function stopScale(o){return (o.iconPct||doc.busStopPct)/100}
+function stopScale(o){return (o.iconPct??100)/100}
 function symbolWidth(o){return o.k==='busStop'?o.w*stopScale(o):o.w}
-function stopSizeField(){
- return number('doc.busStopPct','Durak simgelerinin boyutu',doc.busStopPct,10,200,1,'%')
-}
 function busVisibility(){
  return check('doc.showBusLines','Otobüs hatlarını göster',doc.showBusLines)
 }
@@ -105,7 +104,7 @@ function servicesPanel(){
  let s=sect(heading('Hatlar',badge(lines.length+' hat')));
  for(let k of ['metro','bus']){
   const rows=lines.filter(o=>o.k===k);
-  s+=sect(cap(k==='metro'?'Metro':'Otobüs')+(k==='bus'?busVisibility()+stopSizeField():'')+rows.map(serviceRow).join('')+(!rows.length?tip(k==='metro'?'Güzergâhı çiz, ardından istasyonları yerleştir.':'Durakları yerleştir, sonra güzergâhın geçeceği durak ve yolları sırayla seç.'):'')+
+  s+=sect(cap(k==='metro'?'Metro':'Otobüs')+(k==='bus'?busVisibility():'')+rows.map(serviceRow).join('')+(!rows.length?tip(k==='metro'?'Güzergâhı çiz, ardından istasyonları yerleştir.':'Durakları yerleştir, sonra güzergâhın geçeceği durak ve yolları sırayla seç.'):'')+
    flex(btn('serviceNew','Yeni hat','plus','mini','data-key="'+k+'"'),btn('serviceNew',k==='metro'?'İstasyon':'Durak',k==='metro'?'stop':'busStop','mini','data-key="'+(k==='metro'?'stop':'busStop')+'"')))
  }
  return s
@@ -138,14 +137,13 @@ function busStopPanel(o,editing){
  let s=heading('Otobüs durağı',badge(editing?'Seçili':'Yeni'));
  if(editing){
   const lines=doc.items.filter(x=>x.k==='bus'&&x.via.includes(o.id));
-  const size=number('iconPct','Simge boyutu',o.iconPct||doc.busStopPct,10,200,1,'%')+
-   (o.iconPct?btn('prop','Genel boyuta dön (%'+doc.busStopPct+')','','link','data-key="iconPct" data-v="0"'):'');
+  const size=number('iconPct','Simge boyutu',o.iconPct,10,200,1,'%');
   return sect(s+nameField(o)+size+(!stopRoots.has(o.id)?note('Yol bağlantısı yok. Durağı yol kenarına sürükle.'):tip('Durağı taşımak için yol boyunca sürükle.'))+
    btn('busFrom','Bu duraktan hat başlat','bus','full primary')+btn('serviceNew','Başka durak ekle','plus','full','data-key="busStop"'))+
    (lines.length?sect(cap('Geçen hatlar')+lines.map(serviceRow).join('')):'')
  }
  const last=transitById.get(lastBusStop);
- return sect(s+stopSizeField()+tip('Yol kenarına veya cebin üzerine tıkla. Her tıklama bir durak ekler.')+
+ return sect(s+tip('Yol kenarına veya cebin üzerine tıkla. Her tıklama bir durak ekler.')+
    (last?string('placedName','Son durağın adı',last.name):'')+
    (last?btn('doneStops','Bitir','check','primary full'):'')+
    btn('serviceNew',waitingLine?'Hatta geri dön':'Otobüs hattı oluştur','bus','full','data-key="bus"'))

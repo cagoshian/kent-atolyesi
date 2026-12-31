@@ -2,7 +2,7 @@
 
 Geometrik şehir ve yol tasarımı, toplu taşıma planlama ve trafik simülasyonu. Roblox'taki Ada kenti için başlayan bağımsız tarayıcı uygulaması.
 
-**Güncel sürüm** v3.0 RC1 (ilk sürüm adayı). Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
+**Güncel sürüm** v3.0 RC2 (ikinci sürüm adayı). Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
 
 ## Başlangıç
 
@@ -21,7 +21,7 @@ npm run check
 ```
 
 - `dist/index.html` — tek dosyalık çalışan uygulama.
-- `dist/KentAtolyesi-v3.0-RC1.html` — dağıtılabilir sürüm dosyası.
+- `dist/KentAtolyesi-v3.0-RC2.html` — dağıtılabilir sürüm dosyası.
 - `dist/app.js` — sözdizimi denetimi ve hata ayıklama için birleştirilmiş JavaScript.
 
 `dist/` yeniden üretilebilir ve Git tarafından izlenmez. Geliştirmeleri `src/` altında yap.
@@ -86,7 +86,9 @@ Bu araçlar JSON sonuç döndüren deney senaryolarıdır. Bazı senaryolar önc
 
 ### Harita ve park tercihleri
 
-**Katmanlar** veya **Hatlar** panelinde otobüs hatlarını açabilir ve durakların genel simge boyutunu %10–200 arasında değiştirebilirsin. Tek bir durağı seçerek ona özel bir boyut verebilir, **Genel boyuta dön** ile tekrar ortak ayara bağlayabilirsin. Çizgiler kapalıyken güzergâh düzenleme önizlemesi ve seferler çalışır.
+**Katmanlar** veya **Hatlar** panelinden otobüs hatlarını gösterebilir ya da gizleyebilirsin. Çizgiler kapalıyken güzergâh düzenleme önizlemesi ve seferler çalışır.
+
+Durak boyutunu değiştirmek için haritadaki otobüs durağını seç ve **Simge boyutu** alanına %10–200 arasında bir değer gir. Yeni duraklar %100 ile başlar. Eski projeleri açtığında her durağın önceki görünümü korunur. Simge boyutu, durağın yol bağlantısını veya otobüs güzergâhını değiştirmez.
 
 Şehir veya bölge simülasyonunda **Talep → Park yeri arayan araçlar (%)** alanına 0–100 arasında bir tam sayı gir. **Uygula ve sıfırla** yeni oranla başlatır. Varsayılan %25’tir. Otopark, park cebi ve yol kenarı birlikte değerlendirilir. Arama oranı, yer bulabilen araçların oranından yüksek olabilir.
 
@@ -115,6 +117,19 @@ python tests/parking_matrix.py --audit --rates 7200 --modes normal --seeds 117
 
 `audit.checks` gözlem sayısını, `audit.counts` kural başına bulgu sayısını, `audit.failures` ilk 12 bulguyu verir. Hiç gözlenmemiş bir kuralın sayacı yoktur. Eski `violations` alanı tek başına yeterli değildir. Denetim bulgu varsa veya sürenin sonunda bekleyen yolculuk ya da aktif sefer kaldıysa hata koduyla çıkar. Süre sınırını aşan koşunun nedenini incele. Kapsam ve sınırlar için [mimari notlara](docs/ARCHITECTURE.md#trafik-denetimi) bak.
 
+### RC2 sürüm testi
+
+Aşağıdaki komutlar dokuz yerleşik haritada 200 ayrı koşuyu çalıştırır. Kısa test paketinden bağımsızdır. Yalnızca belirli haritaları taramak için ikinci komutu kullanabilirsin.
+
+```bash
+python tests/release_matrix.py --jobs 4 > rc2.jsonl
+python tests/release_matrix.py --jobs 2 --maps Mahalle Kapilar > dar-yollar.jsonl
+```
+
+İki sürüş modu, farklı tohumlar ve sabit talepler kullanılır. Mahalle ve otoparklarda park arama oranı da değiştirilir. Senaryolar için süreler ve girdiler `tests/release_matrix.py` içindeki `CASES` tablosundadır. Her koşu temiz bir yol ağıyla başlar. Hatalar kalan koşuları durdurmaz. Test sadece talep oluşmuşsa, yolculuk ve seferler tamamlanmışsa, kuyruk boşalmışsa ve denetleyici temas, ihlal veya kapanmamış bekleme halkası bulmamışsa geçer.
+
+**Geniş Giriş** ve **Kapılar** koşularında toplam simülasyon süre sınırları sırasıyla 40 ve 75 dakikadır. İki haritada da yeni talep altıncı dakikada kesilir. Ölçülen kalkış beklemeleri ve ara kuyruklar sonuç dosyasına dahildir. Bir koşunun geçmesi düşük bekleme süresi garantisi vermez.
+
 ### Otopark stres testi
 
 `npm test -- lot_recovery` kaydedilmiş yerel güzergâhlarda kapı dönüşünü, karşılıklı trafiği ve üçlü kilidi tekrarlar. Özel proje dosyası gerektirmez.
@@ -134,7 +149,8 @@ Harita verilmezse yerleşik şehir kullanılır. Varsayılan tarama 10 tohum, 2 
 ## Sürüm planı
 
 - **3.0 RC1** ölçüm ve denetim sürümüdür. Beta 7.7 kalkış, öncelik ve park kuralları korunur.
-- **3.0 RC2** için farklı haritalarda normal ve agresif sürüş, park oranları ve sabit talep düzeyleriyle en az 200 koşu hedeflenir. Eski kilit tohumları tekrar çalıştırılacak. Kapanmayan kuyruklar, temaslar, kural bulguları ve performans farkları incelendikten sonra kararlı sürüm kararı verilecek.
+- **3.0 RC2** durak boyutunu nesneye taşır. Dar sokak ve yakın otopark kapılarındaki bekleme halkaları için yeni kontroller ve 200 koşuluk sürüm testi içerir.
+- **3.0 kararlı sürüm** için son kullanıcı denemeleri ve kritik hata kontrolü tamamlanacak.
 - **3.1** için planlanan OpenStreetMap içe aktarma, gerçek şehirlerin yollarını, binalarını ve ilgi noktalarını düzenlenebilir bir projeye taşımayı hedefler. Ölçek, yol yönleri, köprü ve tünel seviyeleri, bağlantılar ve eksik etiketler simülasyondan önce gözden geçirilecek. Trafik talebi ve saha kalibrasyonu ayrı işlerdir.
 
 ## Dağıtım

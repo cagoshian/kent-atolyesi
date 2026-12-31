@@ -121,6 +121,16 @@ function activeAisle(c){
 // the reversing envelope through the first safe landing has to be clear.
 function canLeaveSlot(d,r,job){
  const a=r.outbound;
+ // On a short return to this lot, let only the cars that can queue
+ // beyond the door plus one approaching driver leave their stalls.
+ // Count commitments through the tail of the merge, not just cars
+ // still inside the lot. Independent exits retain their own capacity.
+ if(a.port.shortReturn){
+  const storage=Math.max(0,(r.gates[0]?.line??r.parkOut)-a.gate);
+  const limit=1+Math.floor((storage+minSpace)/spacing);
+  let used=0;
+  for(const c of d.cars)if(c.r.outbound?.port===a.port&&c.s<c.r.parkOut+spacing&&++used>=limit)return false
+ }
  for(const t of d.cars){
   // A ready driver held at the last upstream node also ages, even
   // though it has no physical claim on the door yet.

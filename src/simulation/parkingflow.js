@@ -65,6 +65,26 @@ function parkingGraph(links,px){
  }
  return {slots,ports,detached,lots}
 }
+// A queue from a downstream entrance can reach an upstream exit of
+// the same facility. Follow legal lane links, including split roads.
+// Distance is in metres. Revisit a vertex if the new path is shorter.
+function shortLotReturn(port,gates){
+ const targets=new Set();
+ for(const gate of gates)if(gate.enter&&gate.port!==port)
+  for(const v of gate.port.entry.entries)targets.add(v);
+ if(!targets.size)return false;
+ const best=new Map(port.exit.entries.map(v=>[v,0]));
+ const open=[...best.keys()];
+ for(const v of open){
+  if(targets.has(v))return true;
+  for(const e of v.out){
+   const length=best.get(v)+e.L;
+   if(length>10*spacing||length>=(best.get(e.b)??Infinity))continue;
+   best.set(e.b,length);open.push(e.b)
+  }
+ }
+ return false
+}
 // Keep route diagnostics separate from physical gate directions. A gate
 // can have an inbound lane but be cut off by a turn ban further upstream.
 function assessParkingRoutes(parking,places){
@@ -85,7 +105,8 @@ function assessParkingRoutes(parking,places){
    const use=enter&&exit?'both':enter?'in':exit?'out':'off';
    const reason=r.error||(r.mode==='off'?'Elle kapatıldı.':!port?'Bağlanabilecek şerit yok.':use!==r.use?'Yolculuk noktalarıyla bu yönde bağlantı yok.':'');
    return {r,port,enter,exit,use,reason}
-  })
+  });
+  for(const gate of lot.gates)if(gate.exit)gate.port.shortReturn=shortLotReturn(gate.port,lot.gates)
  }
 }
 function newParking(net){

@@ -466,6 +466,10 @@ function regionalExit(d,c,g,active){
  const next=c.r.gates[g.last+1];
  if(owner&&Math.min(remaining,(next?.line??Infinity)-g.leave)<needed)return owner;
  const span=Math.min(remaining,needed+1.2,(next?.line??Infinity)-g.leave);
+ // A car may still be moving when it commits to the only refuge
+ // between a junction and an opposing single-file parking row.
+ // In that case check its body even before its first braking tick.
+ const narrow=c.r.streets?.some(t=>t.g===g.e.move.b.g&&t.line>=g.leave&&t.line<g.leave+needed+spacing);
  const pos=bodyAt(c.r,g.leave+Math.min(2.45,remaining));
  const probes=owner?[]:(g.receiving??=[]);
  if(!probes.length){
@@ -475,7 +479,7 @@ function regionalExit(d,c,g,active){
  for(const t of d.cars){
   if(t===c||Math.abs(pos.x-t.body.x)>span+7||Math.abs(pos.y-t.body.y)>span+7)continue;
   const entrance=t.r.inbound;
-  if(t.v>3.1&&!t.wasFollowing&&t.body.u*pos.u+t.body.v*pos.v>.6&&
+  if(!narrow&&t.v>3.1&&!t.wasFollowing&&t.body.u*pos.u+t.body.v*pos.v>.6&&
      (!entrance||t.s>entrance.line+.01||entrance.line-t.s>span+spacing))continue;
   if(probes.some(b=>overlaps(b,t.body,.45)))return t
  }

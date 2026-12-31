@@ -89,7 +89,7 @@ with browser_session('fair_departures') as h:
 
       // An active driver will stop directly past the junction entrance
       // to a lot. A follower must fit behind the tail, even at speed.
-      const exit={e:{b},leave:20,last:0},follower={r:route};
+      const exit={e:{b,move:{b:{g}}},leave:20,last:0},follower={r:route};
       const inbound={line:23},moving={r:{...route,inbound},s:15,v:5,body:sim.bodyAt(route,15)};
       const owner=[{c:moving,g:exit}];
       const landing=()=>sim.regionalExit({cars:[moving]},follower,exit,owner);

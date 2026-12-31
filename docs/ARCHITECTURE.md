@@ -18,7 +18,7 @@ Proje JSON'u kullanıcı kararlarını saklar. Çizim önbellekleri, yol bağlan
 
 ### Otobüslerin haritada gösterimi
 
-`showBusLines` yalnızca çizim ve seçim için kullanılan `visible` listesini süzer. `rebuildTransit` seferleri ve aktarmaları tüm hatlardan kurmaya devam eder. `busStopPct` genel simge yüzdesidir. Tek bir durakta `iconPct` sıfırsa genel değer geçerlidir. `symbolWidth` çizim ve işaretçi yakalama boyutunu hesaplar. Durak bağlantısında kullanılan `w`, `rid`, `side` ve `at` bu ayarlardan bağımsızdır.
+`showBusLines` yalnızca çizim ve seçim için kullanılan `visible` listesini süzer. `rebuildTransit` seferleri ve aktarmaları tüm hatlardan kurmaya devam eder. Durak boyutu yalnızca `busStop.iconPct` içinde saklanır. Yeni duraklarda başlangıç değeri 100’dür. `readServiceIds` eski kayıtlarda geçerli bir nesne değeri yoksa projedeki `busStopPct` değerini bir defa uygular. Yüzde 10–200 arasına sınırlanır. Sonraki kayıtlarda genel ayar bulunmaz. `symbolWidth` çizim ve işaretçi yakalama boyutunu hesaplar. Durak bağlantısında kullanılan `w`, `rid`, `side` ve `at` bu ayarlardan bağımsızdır.
 
 ## Trafik
 
@@ -77,7 +77,14 @@ Bir geçişin ilk gövde örneği zaten ortak alandaysa `sharedStart` yaklaşım
 
 Geniş kola ayrılan yaklaşımda `regionNetwork`, karşı yönden çıkan araçlarla çakışmayı ayrımın öncesindeki ortak şerit boyunca da denetler. Bu nedenle bir bekleme çizgisi ayrımın gerisine taşınırsa o çizgi ile kavşak arasındaki ortak bölüm, yan kol kuyruklarının durma alanı hesaplanırken de dikkate alınır. Sınırlar ikinci taramadan önce bir kez alınır. Öncelik veya bekleme yeri, kolların hesaplama sırasına bağlı kalmaz. `tests/test_flare_clearance.py` yerleşik şehirde birbirini bekleyen iki farklı araç grubunu bu yaklaşımla sınar.
 
+### Kavşaktan sonraki kısa bekleme alanı
+
+`regionalExit` çıkışta kısa bir park daralması varsa ilk bekleme çizgisinin mesafesini araç boyu ve takip aralığıyla karşılaştırır. İkinci araca yer kalmayacaksa hızlı giden öncü araç da gövde kontrolüne katılır. Böylece öndeki henüz frenlemeden kavşak içine ikinci bir araç alınması önlenir. Daha uzun çıkışlarda aynı yönde ilerleyenlere tanınan akış korunur.
+
 ## Otopark iç trafiği
+
+`shortLotReturn` her çıkıştan aynı otoparkın başka bir geçerli girişine giden kısa bağlantıları yönlü şerit ağı üzerinde arar. Arama sınırı on araç ve takip aralığı toplamıdır. Bağlantı bulunduğunda `canLeaveSlot` kapı ile ilk bekleme çizgisi arasındaki alana sığan araçlara ek olarak koridorda bir sürücünün kapıya yaklaşmasına izin verir. Kapı ağzından tümüyle ayrılmamış araçlar da bu sayıya girer. Kapasite dolduğunda yeni talep park yerinde bekler. Diğer çıkışlar kendi kapasitelerini kullanır. Bu kontrol koridor ve çarpışma denetimlerinden önce uygulanır.
+
 
 `linkAisles`, tek kapılı alanlarda da koridorları park yerleri ve birleşim noktalarında böler. Her kapıdan erişilebilen park yerlerine giden yollar en kısa yol hesabıyla bulunur. Bu düğümler kentin yol ağına eklenmez. Rota otoparkı yalnızca başlangıç veya hedef olarak kullanır. Geniş geçitlerde iki yön sağa kaydırılır, dar bağlantılarda ortak eksen kullanılır.
 

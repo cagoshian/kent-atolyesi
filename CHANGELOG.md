@@ -1,8 +1,16 @@
 # Değişiklikler
 
-[3.0 RC1](#v30-rc1) · [3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 RC2](#v30-rc2) · [3.0 RC1](#v30-rc1) · [3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 RC2
+
+- Otobüs durağının **Simge boyutu** yalnızca seçilen durağın özelliklerinden ayarlanır. Katmanlar, Hatlar ve durak ekleme panellerinden genel boyut ayarı kaldırıldı. Otobüs hatlarını gösterme seçeneği korundu.
+- Eski haritalarda durağa özel boyut önceliklidir. Genel ayarı kullanan duraklar açılışta o boyutu devralır. Yeni durakların başlangıç değeri %100’dür.
+- Kavşak çıkışından hemen sonra tek araçlık bekleme alanı varsa hareket hâlindeki öncü aracın kapladığı alan da hesaba katılır.
+- Aynı otoparkın çıkışından girişine dönen kısa yol bağlantılarında, koridorun çıkış kuyruğuyla kapanmasını önlemek için park yerinden çıkışlar kullanılabilir alana göre düzenlenir.
+- Dokuz harita, iki sürüş modu ve farklı park oranlarını kapsayan 200 senaryoluk trafik taraması ve kısa bağlantılar için otomatik testler eklendi.
 
 ## v3.0 RC1
 
