@@ -378,7 +378,12 @@ function desiredV(c,s=c.s,v=c.v,step=1,predict=false){
   if(speed>cap-.001){speed=Math.min(speed,cap);reason=t.kind}
  }
  for(const t of r.rows)if(t.end>=s){
-  const max=t.narrow?3.7:c.meet?4.95:Infinity;
+  // The reservation covers this row only. Reduce speed again before
+  // the refuge, the parking manoeuvre or a different row.
+  const held=c.street;
+  const clear=t.narrow&&held&&!held.g.singleTrack&&!c.bus&&!c.meet&&
+   held.keys.includes(t.key)&&held.exit-s>spacing&&s>=r.parkOut&&s+spacing<r.parkIn;
+  const max=t.narrow?(clear?4.95:3.7):c.meet?4.95:Infinity;
   const cap=Math.sqrt(max*max+4.7*Math.max(0,t.start-s-7));
   if(speed>cap){speed=cap;reason=t.narrow?'Dar yol':'Karşılıklı geçiş'}
  }

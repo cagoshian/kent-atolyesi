@@ -1,4 +1,4 @@
-"""Opt-in, reproducible RC traffic sweep. Run after npm run build."""
+"""Opt-in, reproducible release traffic sweep. Run after npm run build."""
 import argparse
 import json
 import sys
@@ -59,6 +59,12 @@ def worker(queue):
                 row.update(h.E(RUN, [mode, seed, rate, share, limit*600, demand*600]))
                 if h.errors:
                     raise RuntimeError(h.errors)
+                # Reproduces the 67:38 dispatch delay in RC2. Completing
+                # eventually is insufficient if the queue regresses.
+                if (city, mode, seed, rate, share, demand, limit) == ('Mahalle', 'normal', 1, 7200, 100, 10, 100):
+                    library = next(t for t in row['departures']['sources'] if t['name'] == 'Kütüphane')
+                    if row['total'] != 1201 or library['started'] != 102 or row['departures']['max'] >= 36000:
+                        raise AssertionError('Mahalle demand changed or departure delay reached one hour')
                 audit = row['audit']
                 row['passed'] = bool(row['total'] and row['done'] == row['total']
                                      and not any(row[k] for k in ('queued', 'active', 'trains', 'contacts', 'violations'))

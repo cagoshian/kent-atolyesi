@@ -510,6 +510,14 @@ function departurePressure(d,r,job){
  // A local spillback still closes the origin. Farther away, allow a
  // metered departure if the route has room to wait off the junctions.
  if(d.clock-job.created<300)return false;
+ // A remote queue can outlast many local openings. Allow one metered
+ // start on an empty approach, with room before the first junction.
+ // All row, parking, braking and physical clearance checks still apply.
+ const row=r.streets[0];
+ if(d.clock-job.created>=600&&row?.line<=7&&!row.g.singleTrack&&first?.line>spacing*5&&
+    gates.every(g=>!(d.dispatch.meter.get(g.e.move.j)>d.clock))&&
+    !d.cars.some(c=>c.r.gates[c.idx]?.e.a===first.e.a||
+      c.r.streets.some(h=>h.g===row.g&&h.dir===row.dir&&h.exit>c.s&&h.line-c.s<spacing)))return gates;
  // Do not feed extra traffic through an already queued narrow section.
  if(r.streets.length&&d.cars.some(c=>c.still>=150&&c.waitAt!=null&&
     c.r.streets.some(h=>h.line===c.waitAt&&r.streets.some(t=>t.keys.some(k=>h.keys.includes(k))))))return false;

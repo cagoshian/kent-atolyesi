@@ -1,8 +1,14 @@
 # Değişiklikler
 
-[3.0 RC2](#v30-rc2) · [3.0 RC1](#v30-rc1) · [3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0](#v30) · [3.0 RC2](#v30-rc2) · [3.0 RC1](#v30-rc1) · [3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0
+
+- Dar sokaktan kalkmak için bir dakika bekleyen otomobil, ilk kavşağa kadar yeterli alan varsa uzaktaki kuyruğa rağmen kontrollü olarak çıkabilir. Aynı yöndeki dar kesimin ve kavşak kolunun boş olması gerekir. Mevcut geçiş izinleri, fren mesafesi ve kavşak başına 30 saniyelik aralık korunur.
+- Yol kenarındaki park sırasını geçme izni alan otomobil için o kesimdeki hız sınırı uygun koşullarda 13,3 km/sa yerine 17,8 km/sa olur. Otobüsler, tek şeritli servis yolları, park manevraları ve bekleme ceplerine yaklaşan araçlar bu değişikliğin dışında kalır.
+- Mahalle örneğinde normal sürüş, tohum 1, saatte 7.200 araç, %100 park arama ve 10 dakika talep ile 1.201 yolculuk tamamlandı. En uzun kalkış beklemesi RC2’deki 67 dk 38 sn’den 47 dk 37 sn’ye indi. Aşırı talepte uzun kuyruklar hâlâ oluşabilir.
 
 ## v3.0 RC2
 

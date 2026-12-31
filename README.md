@@ -2,7 +2,7 @@
 
 Geometrik şehir ve yol tasarımı, toplu taşıma planlama ve trafik simülasyonu. Roblox'taki Ada kenti için başlayan bağımsız tarayıcı uygulaması.
 
-**Güncel sürüm** v3.0 RC2 (ikinci sürüm adayı). Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
+**Güncel sürüm** v3.0 (kararlı). Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
 
 ## Başlangıç
 
@@ -21,7 +21,7 @@ npm run check
 ```
 
 - `dist/index.html` — tek dosyalık çalışan uygulama.
-- `dist/KentAtolyesi-v3.0-RC2.html` — dağıtılabilir sürüm dosyası.
+- `dist/KentAtolyesi-v3.0.html` — dağıtılabilir sürüm dosyası.
 - `dist/app.js` — sözdizimi denetimi ve hata ayıklama için birleştirilmiş JavaScript.
 
 `dist/` yeniden üretilebilir ve Git tarafından izlenmez. Geliştirmeleri `src/` altında yap.
@@ -117,12 +117,12 @@ python tests/parking_matrix.py --audit --rates 7200 --modes normal --seeds 117
 
 `audit.checks` gözlem sayısını, `audit.counts` kural başına bulgu sayısını, `audit.failures` ilk 12 bulguyu verir. Hiç gözlenmemiş bir kuralın sayacı yoktur. Eski `violations` alanı tek başına yeterli değildir. Denetim bulgu varsa veya sürenin sonunda bekleyen yolculuk ya da aktif sefer kaldıysa hata koduyla çıkar. Süre sınırını aşan koşunun nedenini incele. Kapsam ve sınırlar için [mimari notlara](docs/ARCHITECTURE.md#trafik-denetimi) bak.
 
-### RC2 sürüm testi
+### 3.0 sürüm testi
 
 Aşağıdaki komutlar dokuz yerleşik haritada 200 ayrı koşuyu çalıştırır. Kısa test paketinden bağımsızdır. Yalnızca belirli haritaları taramak için ikinci komutu kullanabilirsin.
 
 ```bash
-python tests/release_matrix.py --jobs 4 > rc2.jsonl
+python tests/release_matrix.py --jobs 4 > release.jsonl
 python tests/release_matrix.py --jobs 2 --maps Mahalle Kapilar > dar-yollar.jsonl
 ```
 
@@ -150,7 +150,7 @@ Harita verilmezse yerleşik şehir kullanılır. Varsayılan tarama 10 tohum, 2 
 
 - **3.0 RC1** ölçüm ve denetim sürümüdür. Beta 7.7 kalkış, öncelik ve park kuralları korunur.
 - **3.0 RC2** durak boyutunu nesneye taşır. Dar sokak ve yakın otopark kapılarındaki bekleme halkaları için yeni kontroller ve 200 koşuluk sürüm testi içerir.
-- **3.0 kararlı sürüm** için son kullanıcı denemeleri ve kritik hata kontrolü tamamlanacak.
+- **3.0 kararlı sürüm** dar sokaklardaki kalkış kuyruklarını ve güvenli takip mesafesini birlikte ele alır.
 - **3.1** için planlanan OpenStreetMap içe aktarma, gerçek şehirlerin yollarını, binalarını ve ilgi noktalarını düzenlenebilir bir projeye taşımayı hedefler. Ölçek, yol yönleri, köprü ve tünel seviyeleri, bağlantılar ve eksik etiketler simülasyondan önce gözden geçirilecek. Trafik talebi ve saha kalibrasyonu ayrı işlerdir.
 
 ## Dağıtım

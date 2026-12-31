@@ -2,7 +2,7 @@
 from harness import APP, browser_session
 
 with browser_session('fair_departures') as h:
-    api = 'tripCounters,makePath,regionArrivals,originTurn,canStartStreet,streetTraffic,departurePressure,sharedStart,regionalExit,'
+    api = 'desiredV,tripCounters,makePath,regionArrivals,originTurn,canStartStreet,streetTraffic,departurePressure,sharedStart,regionalExit,'
     html = APP.read_text(encoding='utf8').replace('return {neighbourhoodDemo,','return {'+api+'neighbourhoodDemo,')
     h.p.route('**/queues.html', lambda r: r.fulfill(body=html, content_type='text/html'))
     h.p.goto('http://localhost/queues.html', timeout=60000)
@@ -51,6 +51,39 @@ with browser_session('fair_departures') as h:
       fair.queues.set(b,[job(7,branch,other,130)]);fair.queues.set(a,[job(6,main,route,30)]);
       fair.queued=2;sim.regionArrivals(fair);
       check(fair.cars.length===1&&fair.cars[0].id===6,'oldest feasible request');
+
+      // A distant tail cannot permanently suppress an empty local street.
+      const remote=district(),local=road([[0,0],[120,0]]),section={};
+      const narrow={line:0,exit:40,dir:1,keys:[keyA],g:section};
+      local.streets=[narrow];local.gates=[{line:65,e:main}];
+      remote.dispatch={meter:new Map()};remote.busy.add(j);remote.backlog.set(j,6);
+      const release=()=>sim.departurePressure(remote,local,head);
+      remote.clock=599;
+      check(release()===false,'ordinary pressure before a minute');
+      remote.clock=600;
+      check(release()?.[0]===local.gates[0],'metered opening on an empty street');
+      remote.dispatch.meter.set(j,900);
+      check(release()===false,'shared meter limits extra departures');
+      remote.dispatch.meter.clear();
+      const car={r:local,idx:1,s:15,v:5,accel:1,factor:1,events:[]};
+      remote.cars=[car];
+      check(release()===false,'same-direction traffic still occupies the street');
+      remote.cars=[];local.gates[0].line=12;
+      check(release()===false,'insufficient local storage');
+      local.gates[0].line=65;section.singleTrack=true;
+      check(release()===false,'service track excluded');
+      section.singleTrack=false;
+      local.posted=[];local.rows=[{key:keyA,narrow:true,start:10,end:40}];
+      check(sim.desiredV(car)===3.7,'unreserved row');
+      car.street=narrow;
+      check(sim.desiredV(car)===4.95,'reserved section');
+      check(sim.desiredV(car,36)===3.7,'refuge approach');
+      car.bus=true;
+      check(sim.desiredV(car)===3.7,'bus keeps its cap');
+      car.bus=false;local.parkIn=19;
+      check(sim.desiredV(car)===3.7,'parking approach');
+      local.parkIn=Infinity;local.rows[0].key={};
+      check(sim.desiredV(car)===3.7,'reservation never applies to the next row');
 
       const street=district(),opposite=road([[33,0],[-20,0]]),key={},g={};
       const row=(r,line,dir)=>({keys:[key],g,line,exit:20,dir,end:21,out:sim.bodyAt(r,21),rank:0,capacity:1});
