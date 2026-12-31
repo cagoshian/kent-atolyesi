@@ -58,6 +58,7 @@
     "src/simulation/networkflow.js",
     "src/simulation/locks.js",
     "src/simulation/junctions.js",
+    "src/simulation/tripstats.js",
     "src/simulation/district.js",
     "src/simulation/regionui.js"
   ],

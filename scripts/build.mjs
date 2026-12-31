@@ -41,7 +41,7 @@ export function build({ write = true } = {}) {
     writeFileSync(resolve(dir, 'index.html'), html);
     writeFileSync(resolve(dir, 'app.js'), code);
     const version = JSON.parse(read('package.json')).version;
-    const release = 'KentAtolyesi-v'+version.replace(/^(\d+\.\d+)\.0(?=-beta\.)/, '$1').replace('-beta.', '-Beta-')+'.html';
+    const release = 'KentAtolyesi-v'+version.replace(/^(\d+\.\d+)\.0(?=-(?:beta|rc)\.)/, '$1').replace('-beta.', '-Beta-').replace('-rc.', '-RC')+'.html';
     writeFileSync(resolve(dir, release), html);
     console.log('Built dist/index.html and dist/'+release);
   }

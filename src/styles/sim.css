@@ -211,3 +211,6 @@
 .liveLine{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:11px}
 .liveLine b{color:white;min-width:36px;text-align:center;padding:4px;border-radius:5px;letter-spacing:.2px}
 .liveLine span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.fxReport details{border:1px solid var(--border);border-radius:9px;padding:9px 11px}
+.fxReport summary{cursor:pointer;font-size:12px;font-weight:700}
+.fxReport details .rgLog{margin-top:6px}

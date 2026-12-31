@@ -104,6 +104,7 @@ function regionStats(){
     (c.r.leave?metric('Çıkış',esc(parkAccessName(c.r.leave))):'')+
     (c.r.arrive?metric('Park yeri',esc(parkAccessName(c.r.arrive)))+metric('Hedefe uzaklık',Math.round(c.r.walk)+' m'):d.parking.spaces.length?metric('Varış','Yol kenarında duruş'):'')+
     (c.dynLine!=null?metric('Durma çizgisi',lineShift(c,c.r.gates[c.idx])):'')+
+    (c.bus?'':metric('Kalkış beklemesi',sn((c.born-c.created)/10))+metric('Yolda toplam duruş',sn((d.times.active.get(c)?.ticks||0)/10)))+
     metric('Durum',esc(c.reason||'İlerliyor')+(c.blockedBy?' · #'+c.blockedBy:''))
  }
 }
@@ -284,17 +285,18 @@ function editRegionPOI(pos,i=-1){
 function regionResults(){
  stop();regionPlayer();
  const d=district;
- const trips=d.recent.map(t=>'<div class="rgLog"><b>#'+t.id+' · '+esc(t.from)+' → '+esc(t.to)+'</b><small>'+t.leg+' kavşak · '+sn(t.time)+(t.park?' · '+esc(t.park):'')+'</small></div>').join('');
+ const trips=d.recent.map(t=>'<div class="rgLog"><b>#'+t.id+' · '+esc(t.from)+' → '+esc(t.to)+'</b><small>'+t.leg+' kavşak · '+sn(t.time)+'<br>Kalkış '+sn(t.queue/10)+' · Hareket '+sn(t.moving/10)+' · Duruş '+sn(t.stopped/10)+(t.park?' · '+esc(t.park):'')+'</small></div>').join('');
  openDialog('Yolculuk sonuçları','<div class="fxReport">'+
   metric(d.zone.length?'Seçili bölge':'Tüm şehir',d.fast?'Agresif':'Normal')+metric('Geçen süre',fmtTime(d.clock))+
   modeReport(d)+(d.parking.spaces.length?metric('Dolu / toplam yer',d.parking.occupied+' / '+d.parking.spaces.length)+metric('Park etti',d.parking.parked)+metric('Parktan çıktı',d.parking.left)+metric('Yeniden yola çıktı',d.parking.reused)+metric('Yol üstünde sonlandı',d.parking.fallback):'')+metric('Yola çıkmayı bekleyen',d.queued)+metric('Yolda',d.cars.filter(c=>!c.bus).length)+metric('Hedefe ulaşan',d.done)+
-  metric('Ortalama süre · varanlar',d.done?sn(d.elapsed/d.done):'—')+
+  tripReport(d)+
   metric('Tamamlanan mesafe',(d.net.size.estimate?'≈ ':'')+d.km.toFixed(2).replace('.',',')+' km')+
   metric('Eşzamanlı geçiş izni',d.passes)+metric('Güvenlik freni',d.holds)+
-  metric('Geçiş izni',d.stats.grants)+metric('İleri bekleme izni',d.stats.advances)+metric('Kilitlenme',d.stats.cycles)+metric('Geri çekilme',d.stats.backups)+metric('Rota değişikliği',d.stats.reroutes)+
+  metric('Geçiş izni',d.stats.grants)+metric('İleri bekleme izni',d.stats.advances)+metric('Müdahale edilen bekleme halkası',d.stats.cycles)+metric('Geri çekilme',d.stats.backups)+metric('Rota değişikliği',d.stats.reroutes)+
   metric('Yoğunluk nedeniyle rota değişikliği',d.stats.diverted||0)+metric('İlerleme sağlamayan geri çekilme',d.stats.failedRetreats||0)+
   (d.stats.unstartedRetreats?metric('Başlayamayan geri çekilme',d.stats.unstartedRetreats):'')+
   (d.stats.interruptedRetreats?metric('Yarım kalan geri çekilme',d.stats.interruptedRetreats):'')+
+  (d.stats.cycles?tip('Birbirini bekleyen araçlara en az 3 saniye sonra müdahale edilir. Sonradan çözülen halkalar da sayılır.'):'')+
   tip('Süreye başlangıç sırası dahildir. Sonuçlar bu senaryoya aittir.')+
   (d.cfg.fleetOn&&d.net.service.count?cap('Hat araçları')+metric('Otobüs seferi',d.ops.runs.reduce((s,q)=>s+q.started,0))+metric('Tamamlanan ring turu',d.ops.runs.reduce((s,q)=>s+q.laps,0))+metric('Otobüs durağı ziyareti',d.ops.visits)+metric('Cep çıkışı',d.ops.merged)+metric('Otobüsü geçen otomobil',d.ops.passed)+metric('Metro istasyonu ziyareti',d.ops.trainStops):'')+
   cap('Son varışlar')+'<div class="fxList">'+(trips||tip('Henüz tamamlanan yolculuk yok.'))+'</div></div>')

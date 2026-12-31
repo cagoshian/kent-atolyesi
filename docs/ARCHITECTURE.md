@@ -126,3 +126,15 @@ Aynı yolda iki farklı kesit aynı şerit düğümünde bitiyorsa `regionalMoti
 Mevcut modül sınırlarını koruyarak test kapsamı artırılabilir. Paylaşılan küresel durumun açık fonksiyon girdilerine dönüştürülmesi ve ES modüllerine geçiş, ayrı ve kademeli bir çalışma olarak ele alınmalı. Uygulamanın tek HTML dağıtım biçimi korunabilir.
 
 `simulasyon-ilk-plan.md` trafik simülasyonunun ilk tasarım planıdır; tarihsel bağlam sağlar. Güncel davranışın asıl kaynağı uygulama kodu ve testlerdir.
+
+### Yolculuk süreleri
+
+`tripstats.js` durumunu her yeni bölge veya şehir koşusunda `d.times` altında oluşturur. Sayaçlar 0,1 saniyelik adımlar kullanır. Kalkış ancak aracın ağa alınması kesinleştiğinde sayılır. `born - created` gecikmesinin frekans tablosu %95 sınırını rapor açıldığında hesaplamak için kullanılır. Aynı isimli farklı kaynaklar birbirine eklenmez. Kuyrukta kalan talepler, yola çıkanlar ve biten seyahatler ayrı gruplardır.
+
+Hareket uygulandıktan sonra 1 km/sa altındaki her adım otomobilin duruş sayacına eklenir. Park kesimleri ve otopark girişi beklemesi önceliklidir. Diğer duruşlar sıradaki kavşağın girişinden önce, geçiş izni alınmadan ve çizgiye en fazla 65 m kala ilgili kavşağa yazılır. Konum toplamları devam eden seyahatleri de içerir ve bütün duruşları kapsamaz. Konum veya adım sürekliliği değiştiğinde kesintisiz duruş baştan sayılır. Biten yolculukta hareket süresi araç ömründen duruş çıkarılarak bulunur. Bu veriler karar veya rastgele sayı üretiminde kullanılmaz ve proje dosyasına yazılmaz.
+
+### Trafik denetimi
+
+`tests/audit_harness.py` derlenmiş uygulamanın bellekteki test kopyasına `tests/traffic_audit.js` gözlemcisini bağlar. Bağlama noktalarından biri kaybolursa test durur. Her adımda temas çözümü sonrasındaki hareket, araçlar listeden çıkmadan önce gözlenir. Yönlü gövde dikdörtgenlerinin kesişimi ayrı bir izdüşüm hesabıyla sınanır. Aynı çıkışın eşzamanlı sahipleri, şerit yönü, hareket yasağı, ok, ışık ve normal sürüşte DUR geçişi izlenir. Park kapasitesi, yer tahsisi ve talep kimlikleri ayrıca sayılır. Bir saniye arayla her duran aracın kaydedilen tek engelleyicisi üzerinden bekleme halkaları aranır.
+
+Denetim derlenmiş ağın yol, yön, kontrol çizgisi ve ışık planını kullanır. Kaynak geometrisinin veya levha eşlemesinin doğruluğunu kanıtlamaz. Temas kontrolü adım sonundaki aktif taşıtları kapsar. Adım arasındaki süpürülen alanı veya park edilmiş gövdeleri sınamaz. Agresif modda koşullu DUR geçişi ve tüm yol verme kararları için hakemlik yapmaz. Kısa döngüler çözülebilir. Biriken gecikmeyi, kalan kuyruğu ve tamamlanan seferleri birlikte değerlendir.

@@ -54,7 +54,7 @@ RUN = """([mode,seed,rate,share=null,limit=18000,arrivalTicks=6000])=>{
      samples.push({tick:d.clock,total:d.total,done:d.done,active:d.cars.length,queued:d.queued,
        still60:d.cars.filter(c=>c.still>=600).length,byOrigin:Object.fromEntries(sources)})
    }
-   if(!d.arrivals&&d.done===d.total)break;
+   if(!d.arrivals&&d.done===d.total&&(!window.auditOf||!d.cars.length&&!d.ops.trains.length))break;
  }
  for(const q of d.queues.values())for(const j of q)record(j.id,j.origin.name,d.clock-j.created,false);
  delays.sort((x,y)=>x-y);
@@ -62,7 +62,7 @@ RUN = """([mode,seed,rate,share=null,limit=18000,arrivalTicks=6000])=>{
  const departures={started:delays.length,p95:delays[Math.ceil(.95*delays.length)-1]??0,
    max:delays.at(-1)??0,over60:delays.filter(x=>x>=600).length,over180:delays.filter(x=>x>=1800).length,sources};
  const stuck=d.cars.filter(c=>c.still>=600).map(c=>[c.id,c.reason,c.blockedBy,c.still,c.r.gates[c.idx]?.e.move.j.id,c.body.p]);
- return {mode,seed,rate:d.rate,arrivalTicks,ticks:d.clock,total:d.total,done:d.done,last,active:d.cars.length,
+ return {audit:window.auditOf?.(d).report(d),mode,seed,rate:d.rate,arrivalTicks,ticks:d.clock,total:d.total,done:d.done,last,active:d.cars.length,trains:d.ops.trains.length,
    parkShare:cfg.parkShare,departures,samples,stops60:stops.size,stops180:[...maxima],
    queued:d.queued,peakQueue,contacts,violations:d.violations,maxStop,stopper,waits,stats:d.stats,
    cycles:[...cycles],pending:[...d.cycles?.keys()||[]],stuck,setupMs,runMs:performance.now()-start-setupMs};
@@ -72,7 +72,10 @@ RUN = """([mode,seed,rate,share=null,limit=18000,arrivalTicks=6000])=>{
 def batch(job):
     args, mode, seeds, rates = job
     with browser_session('parking_matrix') as h:
-        if args.html != APP:
+        if args.audit:
+            from audit_harness import install_audit
+            install_audit(h, args.html)
+        elif args.html != APP:
             h.p.goto(args.html.resolve().as_uri())
         if args.neighbourhood:
             h.E('()=>loadDoc(sim.neighbourhoodDemo())')
@@ -85,6 +88,10 @@ def batch(job):
                 if h.errors:
                     raise RuntimeError(h.errors)
                 print(json.dumps(result,ensure_ascii=False), flush=True)
+                if args.audit and (result['audit']['failures'] or result['done']!=result['total']
+                                   or result['active'] or result['trains']):
+                    raise AssertionError((mode,seed,rate,result['audit']['failures'],result['done'],result['total'],
+                                          result['active'],result['trains']))
 
 
 if __name__ == '__main__':
@@ -92,6 +99,7 @@ if __name__ == '__main__':
     selection=parser.add_mutually_exclusive_group()
     selection.add_argument('city',nargs='?',type=Path,help='project JSON, omit for the default city')
     selection.add_argument('--neighbourhood',action='store_true')
+    parser.add_argument('--audit',action='store_true',help='observe actual traffic events independently and fail on errors or unfinished trips')
     parser.add_argument('--html',type=Path,default=APP)
     parser.add_argument('--seeds',nargs='+',type=int,default=[1,42,5,2,3,4,6,7,8,9])
     parser.add_argument('--rates',nargs='+',type=int,default=[0,3600,7200,10000])

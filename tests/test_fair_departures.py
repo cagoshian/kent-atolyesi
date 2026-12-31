@@ -2,7 +2,7 @@
 from harness import APP, browser_session
 
 with browser_session('fair_departures') as h:
-    api = 'makePath,regionArrivals,originTurn,canStartStreet,streetTraffic,departurePressure,sharedStart,regionalExit,'
+    api = 'tripCounters,makePath,regionArrivals,originTurn,canStartStreet,streetTraffic,departurePressure,sharedStart,regionalExit,'
     html = APP.read_text(encoding='utf8').replace('return {neighbourhoodDemo,','return {'+api+'neighbourhoodDemo,')
     h.p.route('**/queues.html', lambda r: r.fulfill(body=html, content_type='text/html'))
     h.p.goto('http://localhost/queues.html', timeout=60000)
@@ -15,12 +15,12 @@ with browser_session('fair_departures') as h:
         r.first=sim.bodyAt(r,0);
         return r
       }
-      const district=()=>({cfg:{seed:1},net:{origins:[{}]},clock:501,busy:new Set(),backlog:new Map(),
+      const district=()=>({times:sim.tripCounters(),cfg:{seed:1},net:{origins:[{}]},clock:501,busy:new Set(),backlog:new Map(),
         cars:[],queues:new Map(),ops:{slots:[]},landings:{links:new Set(),out:[]},
         parking:{merging:[]},stats:{},queued:0});
       const a={},b={},j={},main={a,move:{j}},branch={a,move:{j}};
       const route=road([[0,0],[55,0]]),other=road([[0,0],[0,55]]);
-      const job=(id,e,r,created=0)=>({id,created,choice:{route:[e],path:r}});
+      const job=(id,e,r,created=0)=>({id,created,origin:{name:'Test'},choice:{route:[e],path:r}});
       const d=district(),head=job(1,main,route);
       d.queues.set(a,[head,job(2,main,route),job(3,branch,other),job(4,branch,other),job(5,branch,other)]);
       d.queued=5;

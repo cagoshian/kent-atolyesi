@@ -1,8 +1,16 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 RC1](#v30-rc1) · [3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 RC1
+
+- Yolculuk sonuçları, tamamlanan otomobil seyahatlerinin kalkış beklemesini, hareket süresini ve yoldaki duruşlarını ayrı gösterir. Son yolculuklar ve seçili otomobil görünümü de bu ayrımı kullanır.
+- Yola çıkanların %95 bekleme sınırı, en uzun kalkış beklemesi, üç dakika ve üzeri bekleyenlerin sayısı ve henüz çıkamayan en eski talep görülebilir.
+- En çok bekleme biriken kalkış noktaları, kavşak yaklaşımları ve park manevraları ayrıntılandırıldı. En yoğun yön, en sık kaydedilen neden ve en uzun kesintisiz duruş gösterilir. Çözülen halkaları da içeren müdahale sayacı açıklığa kavuşturuldu.
+- Tarayıcı testlerinde isteğe bağlı bağımsız trafik denetimi ve süre tutarlılığı kontrolleri eklendi. Gözlemci dağıtılan HTML'e eklenmez.
+- Proje dosya biçimi, talep üretimi ve trafik kararları Beta 7.7 ile aynı kaldı.
 
 ## v3.0 Beta 7.7
 

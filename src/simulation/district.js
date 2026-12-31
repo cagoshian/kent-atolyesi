@@ -475,7 +475,7 @@ function itinerary(net,origin,choice){
 }
 function newDistrict(zone,cfg,net){
  if(!net||net.source!==roads)net=regionNetwork(zone,cfg);
- return {stats:{windows:0,yields:0,switches:0,advances:0,avoided:0,cycles:0,backups:0,cleared:0,reroutes:0,grants:0,stalled:0},ops:createOperations(net),parking:newParking(net),net,zone,cfg,riders:passengerState(cfg.seed),inCount:0,outCount:0,transit:0,fast:quick(),px:net.px,rate:cfg.rate||net.autoRate,random:randomStream(cfg.seed),routeRandom:randomStream(cfg.seed^0x68ad2731),clock:0,total:0,done:0,km:0,elapsed:0,queues:new Map(),queued:0,cars:[],passes:0,holds:0,conflicts:0,violations:0,failed:'',log:[],chosen:0,focus:null,arrivals:true,due:0,recent:[],showPoints:true}
+ return {times:tripCounters(),stats:{windows:0,yields:0,switches:0,advances:0,avoided:0,cycles:0,backups:0,cleared:0,reroutes:0,grants:0,stalled:0},ops:createOperations(net),parking:newParking(net),net,zone,cfg,riders:passengerState(cfg.seed),inCount:0,outCount:0,transit:0,fast:quick(),px:net.px,rate:cfg.rate||net.autoRate,random:randomStream(cfg.seed),routeRandom:randomStream(cfg.seed^0x68ad2731),clock:0,total:0,done:0,km:0,elapsed:0,queues:new Map(),queued:0,cars:[],passes:0,holds:0,conflicts:0,violations:0,failed:'',log:[],chosen:0,focus:null,arrivals:true,due:0,recent:[],showPoints:true}
 }
 function weighted(list,rnd){
  let x=rnd()*list.reduce((s,t)=>s+t.weight,0);
@@ -580,6 +580,7 @@ function regionArrivals(d){
     if(overlaps(a,b,.95)||back>0&&back<spacing+c.v*.56&&Math.abs((a.x-b.x)*b.v-(a.y-b.y)*b.u)<2.2){full=true;break}
    }
    if(full)continue;
+   recordStart(d,job);
    queue.splice(i,1);if(!queue.length)d.queues.delete(vertex);d.queued--;
    if(metered){
     for(const g of metered)d.dispatch.meter.set(g.e.move.j,d.clock+300);
@@ -709,6 +710,7 @@ function tickRegion(d){
   c.s=c.nextS;c.v=c.nextV;c.still=c.v<stopSpeed?c.still+1:0;
   if(c.v>stopSpeed)c.lastKind='';
   const g=c.r.gates[c.idx];
+  if(!c.bus&&c.still)recordStop(d,c,g);
   if(g&&c.s>=g.leave-1e-6){
    c.idx++;c.permit=c.idx<=g.last;c.dynLine=null;c.ready=null;c.stopped=0;c.fullStop=false;c.rollLine=null;c.lastDeny=0;if(!c.permit)c.granted=0
   }
@@ -726,7 +728,7 @@ function tickRegion(d){
    if(!c.r.arrive&&c.parkTicks<16){active.push(c);continue}
    occupySpace(d,c);
    d.done++;d.km+=c.r.L/1000;d.elapsed+=(d.clock-c.created)*.1;
-   d.recent.unshift({id:c.id,park:c.r.arrive?.port.name,from:c.r.a.key,to:c.r.b.key,leg:c.idx,time:(d.clock-c.created)*.1});
+   d.recent.unshift({...recordFinish(d,c),id:c.id,park:c.r.arrive?.port.name,from:c.r.a.key,to:c.r.b.key,leg:c.idx,time:(d.clock-c.created)*.1});
    if(d.recent.length>8)d.recent.pop()
   }else active.push(c)
  }

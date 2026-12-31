@@ -2,7 +2,7 @@
 
 Geometrik şehir ve yol tasarımı, toplu taşıma planlama ve trafik simülasyonu. Roblox'taki Ada kenti için başlayan bağımsız tarayıcı uygulaması.
 
-**Güncel sürüm** v3.0 Beta 7.7. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
+**Güncel sürüm** v3.0 RC1 (ilk sürüm adayı). Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
 
 ## Başlangıç
 
@@ -21,10 +21,19 @@ npm run check
 ```
 
 - `dist/index.html` — tek dosyalık çalışan uygulama.
-- `dist/KentAtolyesi-v3.0-Beta-7.7.html` — dağıtılabilir sürüm dosyası.
+- `dist/KentAtolyesi-v3.0-RC1.html` — dağıtılabilir sürüm dosyası.
 - `dist/app.js` — sözdizimi denetimi ve hata ayıklama için birleştirilmiş JavaScript.
 
 `dist/` yeniden üretilebilir ve Git tarafından izlenmez. Geliştirmeleri `src/` altında yap.
+
+## Trafik sonuçlarını okuma
+
+**Simülasyon → Tüm şehir veya Bölge → Canlı trafik → Sonuçlar** yolunu izle. Bir otomobile tıklayarak kalkış beklemesini ve yoldaki toplam duruşunu da görebilirsin.
+
+- **Tamamlanan yolculuklar** bölümünde kalkış sırası, hareket ve duruş sürelerinin ortalamaları aynı otomobillere aittir. Gösterilen süreler ayrı ayrı yuvarlanır.
+- **Kalkış kuyruğu** bölümünde hâlâ bekleyen en eski talep ve çıkış yapamayan noktalar ayrı tutulur. %95 sınırı, yola çıkmış otomobillerin en az %95’inin aşmadığı beklemedir. Üç dakika veya daha fazla bekleyenlerin sayısını da kontrol et.
+- **Kavşak yaklaşımı** bölümünde en fazla duruş biriken on kavşak ve her birinde en fazla bekleme biriken yol çifti gösterilir. On otomobil onar saniye beklerse burada yüz saniye görünür. Birikme, ilerideki bir kuyruğun bu noktaya kadar uzanmasından da kaynaklanabilir.
+- **Park manevraları** için giriş ve çıkış ayrı listelenir. Sonuçlar o ana kadar gözlenen duruşları içerir. Yola çıkmamış araçlar ve otobüsler bu toplamlara girmez.
 
 ## Kaynakların konumu
 
@@ -95,6 +104,17 @@ Birbirine bağlı kuyrukların etkisini görmek için sonuçlardaki yoldaki ara�
 
 `npm test -- junction_preentry fair_departures network_flow dynamic_route` yerleşik Ada kentindeki çift izin vakasını, kalkış sırasını, kapalı kuyrukta boşluk bırakmayı, servis çıkışını ve yoldayken rota değiştirmeyi doğrular.
 
+### Bağımsız trafik denetimi
+
+`npm test -- traffic_audit tripstats` kasıtlı hatalar, ışıklı geçişler, DUR levhası, sürelerin toplamı ve yeniden başlatma için kısa denetimleri çalıştırır. Daha uzun bir koşuda gözlemciyi açmak için derlemeden sonra şu komutları kullan.
+
+```bash
+python tests/parking_matrix.py --audit --rates 7200 --modes aggressive --seeds 102
+python tests/parking_matrix.py --audit --rates 7200 --modes normal --seeds 117
+```
+
+`audit.checks` gözlem sayısını, `audit.counts` kural başına bulgu sayısını, `audit.failures` ilk 12 bulguyu verir. Hiç gözlenmemiş bir kuralın sayacı yoktur. Eski `violations` alanı tek başına yeterli değildir. Denetim bulgu varsa veya sürenin sonunda bekleyen yolculuk ya da aktif sefer kaldıysa hata koduyla çıkar. Süre sınırını aşan koşunun nedenini incele. Kapsam ve sınırlar için [mimari notlara](docs/ARCHITECTURE.md#trafik-denetimi) bak.
+
 ### Otopark stres testi
 
 `npm test -- lot_recovery` kaydedilmiş yerel güzergâhlarda kapı dönüşünü, karşılıklı trafiği ve üçlü kilidi tekrarlar. Özel proje dosyası gerektirmez.
@@ -110,6 +130,12 @@ python tests/parking_matrix.py --neighbourhood --seeds 1 42 --rates 7200 --park-
 Harita verilmezse yerleşik şehir kullanılır. Varsayılan tarama 10 tohum, 2 sürüş modu ve 4 talep düzeyinden oluşur. `--rates 0` otomatik talebi seçer. Varsayılan olarak ilk 6.000 adımda yolculuk üretilir. `--demand-minutes` bu süreyi dakika olarak değiştirir. Talep kesildikten sonra sıradaki araçlar yola çıkmaya devam eder. Kuyruklar boşalınca veya `--minutes` ile verilen süre dolunca koşu biter. Varsayılan süre 30 dakikadır. `--park-share` belirtilmezse haritanın park oranı kullanılır.
 
 `departures` yola çıkanların kalkış gecikmesini, `sources` her başlangıç noktasındaki kalkışları ve kalan kuyruğu gösterir. `p95` yola çıkanların yüzde 95’inin altında kaldığı gecikmedir. `samples` 10 dakikalık aralıklarla ve talebin kesildiği anda kuyrukları özetler. `stops60` ve `stops180` hareket başladıktan sonra en az 60 ve 180 saniye aralıksız duran araçları izler. Süreler simülasyon adımı cinsindendir. Bir adım 0,1 saniyedir. `pending` son kontrolde görülen bekleme döngülerini, `cycles` her döngünün gözlenen en uzun süresini, `stuck` en az 60 saniye hareketsiz kalan araçları bildirir. Kuyruk veya kısa bir duraklama tek başına kalıcı kilit kanıtı sayılmaz. Test konumları ve araç kimlikleri içerdiğinden sonuçları paylaşmadan önce gözden geçir.
+
+## Sürüm planı
+
+- **3.0 RC1** ölçüm ve denetim sürümüdür. Beta 7.7 kalkış, öncelik ve park kuralları korunur.
+- **3.0 RC2** için farklı haritalarda normal ve agresif sürüş, park oranları ve sabit talep düzeyleriyle en az 200 koşu hedeflenir. Eski kilit tohumları tekrar çalıştırılacak. Kapanmayan kuyruklar, temaslar, kural bulguları ve performans farkları incelendikten sonra kararlı sürüm kararı verilecek.
+- **3.1** için planlanan OpenStreetMap içe aktarma, gerçek şehirlerin yollarını, binalarını ve ilgi noktalarını düzenlenebilir bir projeye taşımayı hedefler. Ölçek, yol yönleri, köprü ve tünel seviyeleri, bağlantılar ve eksik etiketler simülasyondan önce gözden geçirilecek. Trafik talebi ve saha kalibrasyonu ayrı işlerdir.
 
 ## Dağıtım
 
