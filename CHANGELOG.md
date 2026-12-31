@@ -1,8 +1,15 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-76) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-77) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.7
+
+- Otobüs hattı çizgileri ve hat numaraları ilk açılışta gizlenir. Katmanlar ve Hatlar panellerindeki **Otobüs hatlarını göster** seçeneği haritayı ve dışa aktarılan çizimi birlikte kontrol eder. Duraklar, metro, güzergâh önizlemesi ve seferler bağımsız kalır.
+- Durak simgesi ve adı harita genelinde veya tek bir durakta %10–200 arasında ölçeklenebilir. Yol bağlantısı ve biniş konumu korunur.
+- Şehir ve bölge talep ayarlarında park yeri arayacak otomobillerin payı %0–100 arasında seçilebilir. Mevcut projelerin oranı korunur, değer bulunmadığında %25 kullanılır.
+- Harita görünümü, simge boyutu ve park arama tercihleri proje dosyasına kaydedilir.
 
 ## v3.0 Beta 7.6
 

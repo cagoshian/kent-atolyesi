@@ -16,6 +16,10 @@ Uygulama Vanilla JavaScript, SVG, Canvas, CSS ve HTML kullanır. Kaynaklar özel
 
 Proje JSON'u kullanıcı kararlarını saklar. Çizim önbellekleri, yol bağlantısı ve simülasyon grafiği yeniden hesaplanır. Bir özellik eklendiğinde kayıt/yükleme, geri alma, yol bölme ve bağlantı taşıma işlemlerini birlikte düşün.
 
+### Otobüslerin haritada gösterimi
+
+`showBusLines` yalnızca çizim ve seçim için kullanılan `visible` listesini süzer. `rebuildTransit` seferleri ve aktarmaları tüm hatlardan kurmaya devam eder. `busStopPct` genel simge yüzdesidir. Tek bir durakta `iconPct` sıfırsa genel değer geçerlidir. `symbolWidth` çizim ve işaretçi yakalama boyutunu hesaplar. Durak bağlantısında kullanılan `w`, `rid`, `side` ve `at` bu ayarlardan bağımsızdır.
+
 ## Trafik
 
 - `sim.js` yönlü şeritleri, manevraları ve kavşakları hesaplayan temel simülasyon kapsamıdır.

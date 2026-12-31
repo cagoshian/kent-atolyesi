@@ -2,7 +2,7 @@
 
 Geometrik şehir ve yol tasarımı, toplu taşıma planlama ve trafik simülasyonu. Roblox'taki Ada kenti için başlayan bağımsız tarayıcı uygulaması.
 
-**Güncel sürüm** v3.0 Beta 7.6. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
+**Güncel sürüm** v3.0 Beta 7.7. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
 
 ## Başlangıç
 
@@ -21,7 +21,7 @@ npm run check
 ```
 
 - `dist/index.html` — tek dosyalık çalışan uygulama.
-- `dist/KentAtolyesi-v3.0-Beta-7.6.html` — dağıtılabilir sürüm dosyası.
+- `dist/KentAtolyesi-v3.0-Beta-7.7.html` — dağıtılabilir sürüm dosyası.
 - `dist/app.js` — sözdizimi denetimi ve hata ayıklama için birleştirilmiş JavaScript.
 
 `dist/` yeniden üretilebilir ve Git tarafından izlenmez. Geliştirmeleri `src/` altında yap.
@@ -74,6 +74,12 @@ python tests/diagnose.py run '["clear",42,3600,5000,2000,8,0]'
 ```
 
 Bu araçlar JSON sonuç döndüren deney senaryolarıdır. Bazı senaryolar önceden yüklenmiş harita veya açık simülasyon gerektirir.
+
+### Harita ve park tercihleri
+
+**Katmanlar** veya **Hatlar** panelinde otobüs hatlarını açabilir ve durakların genel simge boyutunu %10–200 arasında değiştirebilirsin. Tek bir durağı seçerek ona özel bir boyut verebilir, **Genel boyuta dön** ile tekrar ortak ayara bağlayabilirsin. Çizgiler kapalıyken güzergâh düzenleme önizlemesi ve seferler çalışır.
+
+Şehir veya bölge simülasyonunda **Talep → Park yeri arayan araçlar (%)** alanına 0–100 arasında bir tam sayı gir. **Uygula ve sıfırla** yeni oranla başlatır. Varsayılan %25’tir. Otopark, park cebi ve yol kenarı birlikte değerlendirilir. Arama oranı, yer bulabilen araçların oranından yüksek olabilir.
 
 ### Şehir trafiği
 

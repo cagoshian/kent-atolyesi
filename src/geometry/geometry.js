@@ -107,7 +107,7 @@ function initRoad(g){
 }
 let geoms=new Map(),visible=[],roads=[];
 function rebuild(){
- prepareRingWays();geoms.clear();visible=doc.items.filter(o=>canSee(layerFor[o.k]));
+ prepareRingWays();geoms.clear();visible=doc.items.filter(o=>canSee(layerFor[o.k])&&(o.k!=='bus'||doc.showBusLines));
  for(let o of doc.items)if(!pointTool(o.k)&&o.k!=='bus'){let g=shape(o);geoms.set(o.id,g);initRoad(g)}
  roads=doc.items.filter(roadLike).map(o=>geoms.get(o.id)).sort((a,b)=>a.o.level-b.o.level);
  prepareTapers();roadIntersections(roads);prepareBayJoins();prepareForkArt();prepareIslands();connectSplitters();syncOldStations();rebuildTransit();rebuildStreet();indexRoadSigns();prepareLots();setupParking();prepareShortLinks();
@@ -142,7 +142,7 @@ function pick(p){
    let a=o.angle*Math.PI/180,[dx,dy]=delta(p,o.p[0]),x=dx*Math.cos(a)+dy*Math.sin(a),y=-dx*Math.sin(a)+dy*Math.cos(a);
    if(Math.abs(x)<(o.k==='text'?o.name.length*o.w*.34:o.depth*.55)+4/z&&Math.abs(y)<(o.k==='text'?o.w*.65:o.w*.5)+4/z)return o;continue
   }
-  if(pointTool(o.k)){if(d<o.w/2+4/z)return o;continue}
+  if(pointTool(o.k)){if(d<symbolWidth(o)/2+4/z)return o;continue}
   if(o.filled||o.k==='lot'||o.k==='apron'||o.k==='building'){if(inside(p,o.p)||g&&project(g,p).dist<5/z)return o;continue}
   if(o.k==='grass'){if(!hit&&inside(p,o.p))return o;continue}
   if(!g)continue;let q=transitionProject(g,p);

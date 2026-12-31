@@ -221,9 +221,9 @@ function preview(){
  if(o&&(k==='select'||k==='split'||k==='pocket')){
   let g=geoms.get(o.id);
   if(streetItem(o.k))h+=streetOverlay(o);
-  else if(pointTool(o.k))h+=circle(o.p[0],o.w*.58+4/z,'none',c,2/z,'stroke-dasharray="'+5/z+' '+3/z+'"');
+  else if(pointTool(o.k))h+=circle(o.p[0],symbolWidth(o)*.58+4/z,'none',c,2/z,'stroke-dasharray="'+5/z+' '+3/z+'"');
   if(g){
-   if(o.k==='bus')h+=busArt(o,g);
+   if(o.k==='bus'){if(doc.showBusLines)h+=busArt(o,g)}
    else if(g.drawFrames||g.profiles)h+='<g opacity=".17">'+band(pathFrames(g),s=>outer(g,-1,s),s=>outer(g,1,s),c)+'</g>'+line(g.drawLine||g.samples,'#00ab81',1.45/z);
    else h+=line(g.samples,c,(width(o)||1)+3/z,'opacity=".16"')+line(g.samples,'#00ab81',1.45/z);
    if(o.k==='lot'){h+=lotGateOverlay(g.lot,o);if(g.lot?.doors.length)msg='Kapıyı taşımak için K işaretini sürükle. Ayarlarını görmek için tıkla.'}

@@ -51,7 +51,7 @@ function layersPanel(){
   let n=doc.items.filter(o=>layerFor[o.k]===k).length,canLock=!['tags','notes','coast','image'].includes(k),l=doc.layers[k];
   list+='<div class="layer '+(l.vis?'':'off')+'"><div class="tile" style="color:'+c+';background:'+c+'16">'+icon(i)+'</div><span>'+name+'</span><small class="push">'+(canLock?n:k==='notes'?unknown.length:'')+'</small>'+(canLock?ib('lock',l.lock?'lock':'unlock',name+(l.lock?' kilidini aç':' katmanını kilitle'),'data-key="'+k+'"',l.lock?'locked':''):'')+ib('vis',l.vis?'eye':'hide',name+(l.vis?' gizle':' göster'),'data-key="'+k+'"')+'</div>'
  }
- s+=sect(cap('Katmanlar')+'<div class="layerlist">'+list+'</div>'+check('doc.showLaneLines','Şerit çizgileri',doc.showLaneLines)+check('doc.showArrows','Trafik yönü okları',doc.showArrows)+check('doc.labels','Nesne adları',doc.labels));
+ s+=sect(cap('Katmanlar')+'<div class="layerlist">'+list+'</div>'+check('doc.showLaneLines','Şerit çizgileri',doc.showLaneLines)+check('doc.showArrows','Trafik yönü okları',doc.showArrows)+check('doc.labels','Nesne adları',doc.labels)+busVisibility()+stopSizeField());
  s+=sect('<div class="heading"><h4>Ölçek</h4>'+badge(doc.scale?'1 px ≈ '+valLen(1):'Piksel')+'</div>'+btn('scale',doc.scale?'Ölçeği değiştir':'İki noktayla ayarla','measure','full')+(doc.scale?btn('unscale','Ölçeği sıfırla','','link'):tip('Mesafeyi stud veya metre ile tanımlayabilirsin.'))+details('grid','Izgara ayarları',number('doc.gridSize','Izgara aralığı',doc.gridSize,1,2000,1)+check('doc.grid','Izgarayı göster',doc.grid)+check('doc.snap','Yakalama',doc.snap)));
  return s
 }

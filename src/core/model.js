@@ -20,14 +20,14 @@ const startDefaults=()=>({
  text:{k:'text',name:'Yeni yazı',w:8,tone:'#1a3743',angle:0},
  metro:{k:'metro',name:'',code:'M1',headway:5,capacity:750,w:4,tone:'#cd2858',s:true,style:'color'},
  bus:{k:'bus',name:'',code:'1',tone:'#1965cb',headway:15,capacity:70,w:3,via:[],strict:false},
- busStop:{k:'busStop',name:'Durak',w:9,rid:0,at:0,side:1},
+ busStop:{k:'busStop',name:'Durak',w:9,iconPct:0,rid:0,at:0,side:1},
  stop:{k:'stop',name:'İstasyon',track:0,at:0,tone:'#cd2858',w:10,angle:0}
 });
 const templates=startDefaults(),defaults=startDefaults();
 const buildingUses={neighborhood:'Mahalle',suburb:'Banliyö',home:'Konut',work:'İş yeri',shop:'Mağaza / AVM',school:'Okul',hub:'Aktarma',public:'Kamu binası',leisure:'Sosyal tesis'};
 const laneOptions={auto:'Otomatik · serbest',straight:'Yalnız ileri',right:'Yalnız sağ',left:'Yalnız sol',bothR:'İleri ve sağ',bothL:'İleri ve sol',sides:'Sağ ve sol',all:'İleri, sol ve sağ',uturn:'U dönüşü',none:'Ok yok'};
 let extend=null;
-const newDoc=(W,H,name='Yeni plan')=>({version:2,W,H,name,src:'',fileName:'',items:[],opacity:65,city:false,layers:newLayers(),scale:0,unit:'stud',gridSize:10,grid:false,snap:true,labels:true,showArrows:true,showLaneLines:true,corners:[],tapers:[]});
+const newDoc=(W,H,name='Yeni plan')=>({version:2,W,H,name,src:'',fileName:'',items:[],opacity:65,city:false,layers:newLayers(),scale:0,unit:'stud',gridSize:10,grid:false,snap:true,labels:true,showArrows:true,showLaneLines:true,showBusLines:false,busStopPct:100,corners:[],tapers:[]});
 let uid=0;
 function item(k,p,attr={}){return {...clone(defaults[k]),...attr,k,p:clone(p),id:++uid}}
 function parseObj(q,old){
@@ -104,7 +104,8 @@ function parseDoc(j){
    d.corners.push({a:ids.get(c.a),b:ids.get(c.b),da:one(c.da,[-1,1]),db:one(c.db,[-1,1]),u:num(c.u,0,1),v:num(c.v,0,1),r:num(c.r,.1,2000),...(c.reachA>0&&c.reachB>0?{reachA:num(c.reachA,.01,50000),reachB:num(c.reachB,.01,50000),curve:num(c.curve,0,.9,.55)}:{})})
   }
  }
- for(let k of ['grid','snap','labels','showArrows','showLaneLines'])if(typeof j[k]==='boolean')d[k]=j[k];
+ for(let k of ['grid','snap','labels','showArrows','showLaneLines','showBusLines'])if(typeof j[k]==='boolean')d[k]=j[k];
+ if(Number.isFinite(j.busStopPct))d.busStopPct=Math.round(clamp(j.busStopPct,10,200));
  for(let k in d.layers)for(let p of ['vis','lock'])if(typeof j.layers?.[k]?.[p]==='boolean')d.layers[k][p]=j.layers[k][p];
  if(j.network===1){d.network=1;separateDualPins(d.items)}
  d.stationLinks=j.stationLinks===true;readServiceIds(d,j);readFixtures(d,j);readIslands(d,j);readRoadTest(d,j.simulation);

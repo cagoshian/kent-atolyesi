@@ -254,8 +254,9 @@ function districtDialog(){
  openDialog('Yolculuk talebi',
   field('Saatlik yolculuk talebi','<input id="regionRate" type="number" min="0" max="15000" step="1" value="'+cfg.rate+'">')+
   tip('0 seçersen şerit ve kavşak yükü tahminine göre saatte '+d.net.autoRate.toLocaleString('tr-TR')+' yolculuk hedeflenir. Otomobille gidenler giriş doluysa sırada bekler.')+
-  field('Park arama mesafesi (m)','<input id="regionWalkPark" type="number" min="10" max="600" value="'+cfg.walkPark+'">')+
-  tip('Hedefe kuş uçuşu en fazla bu kadar uzakta yer aranır. Kısa yolculuklarda daha yakın yerler kullanılır.')+
+  flex(field('Park yeri arayan araçlar (%)','<input id="regionParkShare" aria-label="Park yeri arayan araçlar (%)" type="number" min="0" max="100" step="1" required value="'+cfg.parkShare+'">'),
+   field('Park arama mesafesi (m)','<input id="regionWalkPark" aria-label="Park arama mesafesi (m)" type="number" min="10" max="600" value="'+cfg.walkPark+'">'))+
+  tip('Seçilen orandaki otomobiller otoparkta, park cebinde veya yol kenarında yer arar. Diğerleri ve yer bulamayanlar hedefte sağa yanaşır. Mesafe kuş uçuşudur ve kısa yolculuklarda azalır.')+
   field('Rastgelelik tohumu','<input id="regionSeed" type="number" min="1" max="99999999" value="'+cfg.seed+'">')+
   tip('Aynı yolculukları karşılaştırmak için tohumu sabit tut.')+
   '<label class="check">Otobüs ve metro araçlarını çalıştır<input id="regionFleet" type="checkbox" '+(cfg.fleetOn?'checked':'')+'></label>'+
@@ -394,8 +395,8 @@ function regionCommand(a,i){
    stop();regionPlayer();openDialog('Yola bağlanamayan noktalar',tip('Yakında erişilebilir bir şerit bulunamadı. Bina ve harita noktalarını planda düzenleyebilirsin.')+tip(d.net.unreachable.map(esc).join(' · '))+d.cfg.pois.map((p,k)=>d.net.unreachable.includes(p.name)?sb('editPOI',esc(p.name),'pin','full',sx('i',k)):'').join(''));break;
   case 'configureRegion':districtDialog();break;
   case 'applyRegion':{
-   if(!valid('regionRate')||!valid('regionSeed')||!valid('regionWalkPark')||!valid('ptWalk'))break;
-   const update={fleetOn:$('regionFleet').checked,transferWalk:+$('ptWalk').value,changes:+$('ptSwitches').value,walkPark:+$('regionWalkPark').value,rate:+$('regionRate').value,seed:+$('regionSeed').value,automatic:$('regionAuto').checked,transit:$('regionTransit').checked};
+   if(!valid('regionRate')||!valid('regionSeed')||!valid('regionParkShare')||!valid('regionWalkPark')||!valid('ptWalk'))break;
+   const update={fleetOn:$('regionFleet').checked,transferWalk:+$('ptWalk').value,changes:+$('ptSwitches').value,parkShare:+$('regionParkShare').value,walkPark:+$('regionWalkPark').value,rate:+$('regionRate').value,seed:+$('regionSeed').value,automatic:$('regionAuto').checked,transit:$('regionTransit').checked};
    closeDialog();changeDistrict(cfg=>Object.assign(cfg,update));break
   }
   case 'filterPOI':d.filter=i;regionLeft();$('siteList').scrollTop=0;break;
