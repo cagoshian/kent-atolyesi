@@ -84,11 +84,11 @@ function routeChoices(net,origin,base,dest=base.target){
 function chooseRoute(d,origin,base,dest=base.target){
  const choices=routeChoices(d.net,origin,base,dest);
  if(choices.length===1)return base;
- return weighted(routeWeights(d.net,choices,base,dest,d.cars),d.routeRandom).choice
+ return weighted(routeWeights(d.net,choices,base,dest,d.cars,d.flow),d.routeRandom).choice
 }
 // Share the same calculation with the preview, without advancing the trip
 // random stream or treating past journey counts as future probabilities.
-function routeWeights(net,choices,base,dest,cars){
+function routeWeights(net,choices,base,dest,cars,flow=null){
  const delay=new Map();
  for(const c of cars)if(c.still>=8){
   const e=roadSection(c.r,c.s).e;
@@ -97,7 +97,9 @@ function routeWeights(net,choices,base,dest,cars){
  const items=choices.map(choice=>{
   let wait=0;
   for(const e of choice.route)wait+=delay.get(e)||0;
-  const penalty=(choice.cost-base.cost+Math.min(wait,35))/Math.max(12,base.cost);
+  let pressure=0;
+  if(flow)for(const e of choice.route)if(e.move)pressure+=flow.delay.get(e.a)||0;
+  const penalty=(choice.cost-base.cost+Math.min(wait,35)+Math.min(pressure,125))/Math.max(12,base.cost);
   const matches=net.guideTargets?.has(dest.key)?guideMatch(choice.route,dest):0;
   const raw=(choice===base?1:.78)*Math.exp(-2.1*penalty);
   const weight=raw*(matches?Math.min(3.5,2.5+.4*(matches-1)):1);

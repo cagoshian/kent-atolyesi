@@ -253,7 +253,7 @@ function districtDialog(){
  const d=district,cfg=d.cfg;
  openDialog('Yolculuk talebi',
   field('Saatlik yolculuk talebi','<input id="regionRate" type="number" min="0" max="15000" step="1" value="'+cfg.rate+'">')+
-  tip('0 seçersen yol ağına göre saatte '+d.net.autoRate.toLocaleString('tr-TR')+' yolculuk hedeflenir. Otomobille gidenler giriş doluysa sırada bekler.')+
+  tip('0 seçersen şerit ve kavşak yükü tahminine göre saatte '+d.net.autoRate.toLocaleString('tr-TR')+' yolculuk hedeflenir. Otomobille gidenler giriş doluysa sırada bekler.')+
   field('Park arama mesafesi (m)','<input id="regionWalkPark" type="number" min="10" max="600" value="'+cfg.walkPark+'">')+
   tip('Hedefe kuş uçuşu en fazla bu kadar uzakta yer aranır. Kısa yolculuklarda daha yakın yerler kullanılır.')+
   field('Rastgelelik tohumu','<input id="regionSeed" type="number" min="1" max="99999999" value="'+cfg.seed+'">')+
@@ -291,6 +291,7 @@ function regionResults(){
   metric('Tamamlanan mesafe',(d.net.size.estimate?'≈ ':'')+d.km.toFixed(2).replace('.',',')+' km')+
   metric('Eşzamanlı geçiş izni',d.passes)+metric('Güvenlik freni',d.holds)+
   metric('Geçiş izni',d.stats.grants)+metric('İleri bekleme izni',d.stats.advances)+metric('Kilitlenme',d.stats.cycles)+metric('Geri çekilme',d.stats.backups)+metric('Rota değişikliği',d.stats.reroutes)+
+  metric('Yoğunluk nedeniyle rota değişikliği',d.stats.diverted||0)+metric('İlerleme sağlamayan geri çekilme',d.stats.failedRetreats||0)+
   tip('Süreye başlangıç sırası dahildir. Sonuçlar bu senaryoya aittir.')+
   (d.cfg.fleetOn&&d.net.service.count?cap('Hat araçları')+metric('Otobüs seferi',d.ops.runs.reduce((s,q)=>s+q.started,0))+metric('Tamamlanan ring turu',d.ops.runs.reduce((s,q)=>s+q.laps,0))+metric('Otobüs durağı ziyareti',d.ops.visits)+metric('Cep çıkışı',d.ops.merged)+metric('Otobüsü geçen otomobil',d.ops.passed)+metric('Metro istasyonu ziyareti',d.ops.trainStops):'')+
   cap('Son varışlar')+'<div class="fxList">'+(trips||tip('Henüz tamamlanan yolculuk yok.'))+'</div></div>')

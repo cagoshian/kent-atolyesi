@@ -1,8 +1,18 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-74) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-75) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.5
+
+- Uzun süre bekleyen servis çıkışları aynı şeride katılacak araçlar arasında bir geçiş fırsatı alabiliyor. Dolu çıkış, geçerli izin, DUR ve ışık kontrolleri korunuyor.
+- Motor yönlü şeritler üzerinde kısa kapalı güzergâhları buluyor. Birkaç kol birlikte dolduğunda dışarıdan gelenleri kısa süre bekletiyor. Halka içindeki bina çıkışları da yer kontrolüne katılıyor.
+- Araçların verilmiş bir geçiş izninin önünde yola çıkıp çıkışı arkada kalan araçla paylaşmaya çalışması önlendi.
+- Geri çekilmeden sonra bekleyen aracın ilerlemesi izleniyor. Aynı noktadaki sonuçsuz manevra tekrar seçilmiyor.
+- Yoğun şeritler rota seçiminde hesaba katılıyor. Uygun bir otomobil kavşak öncesinde aynı hedefe daha hızlı ulaşabilecek başka bir yasal kola geçebiliyor. Park rezervasyonları ve otobüs hatları korunuyor.
+- Otomatik talep, yolculuk ağırlıklarını ve şeritlerle kavşaklarda beklenen yükü kullanıyor. Elle girilen talep değişmiyor.
+- Şehir sonuçlarında yoğunluk kaynaklı rota değişiklikleri ve ilerleme sağlamayan geri çekilmeler gösteriliyor. Uzun testlerde yeni yolculuk üretim süresi ayrı ayarlanabiliyor.
 
 ## v3.0 Beta 7.4
 

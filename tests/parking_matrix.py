@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from harness import browser_session, APP
 
-RUN = """([mode,seed,rate,share=null,limit=18000])=>{
+RUN = """([mode,seed,rate,share=null,limit=18000,arrivalTicks=6000])=>{
  const start=performance.now();
  const cfg=sim.regionSettings({...doc.simulation.region,seed,rate,...(share==null?{}:{parkShare:share})});
  const d=sim.newDistrict([],cfg,window.stressNet);
@@ -22,7 +22,7 @@ RUN = """([mode,seed,rate,share=null,limit=18000])=>{
    if(o.max<delay){o.max=delay;o.oldest=id}
  }
  for(let tick=0;tick<limit;tick++){
-   if(tick===6000)d.arrivals=false;
+   if(tick===arrivalTicks)d.arrivals=false;
    const n=d.done;
    sim.tickRegion(d);
    if(d.failed||d.clock!==tick+1)throw Error(d.failed||'stopped clock');
@@ -45,13 +45,14 @@ RUN = """([mode,seed,rate,share=null,limit=18000])=>{
      const age=d.clock-r.since;
      if(age>=(cycles.get(key)||0))cycles.set(key,age)
    }
-   if(d.clock%6000===0){
+   if(d.clock%6000===0||d.clock===arrivalTicks){
      const sources=new Map();
      for(const q of d.queues.values())for(const job of q){
        const name=job.origin.name;
        sources.set(name,(sources.get(name)||0)+1)
      }
-     samples.push({tick:d.clock,done:d.done,active:d.cars.length,queued:d.queued,byOrigin:Object.fromEntries(sources)})
+     samples.push({tick:d.clock,total:d.total,done:d.done,active:d.cars.length,queued:d.queued,
+       still60:d.cars.filter(c=>c.still>=600).length,byOrigin:Object.fromEntries(sources)})
    }
    if(!d.arrivals&&d.done===d.total)break;
  }
@@ -61,7 +62,7 @@ RUN = """([mode,seed,rate,share=null,limit=18000])=>{
  const departures={started:delays.length,p95:delays[Math.ceil(.95*delays.length)-1]??0,
    max:delays.at(-1)??0,over60:delays.filter(x=>x>=600).length,over180:delays.filter(x=>x>=1800).length,sources};
  const stuck=d.cars.filter(c=>c.still>=600).map(c=>[c.id,c.reason,c.blockedBy,c.still,c.r.gates[c.idx]?.e.move.j.id,c.body.p]);
- return {mode,seed,rate:d.rate,ticks:d.clock,total:d.total,done:d.done,last,active:d.cars.length,
+ return {mode,seed,rate:d.rate,arrivalTicks,ticks:d.clock,total:d.total,done:d.done,last,active:d.cars.length,
    parkShare:cfg.parkShare,departures,samples,stops60:stops.size,stops180:[...maxima],
    queued:d.queued,peakQueue,contacts,violations:d.violations,maxStop,stopper,waits,stats:d.stats,
    cycles:[...cycles],pending:[...d.cycles?.keys()||[]],stuck,setupMs,runMs:performance.now()-start-setupMs};
@@ -80,7 +81,7 @@ def batch(job):
         h.E('mode=>{doc.simulation={rules:[],...doc.simulation,driving:mode};sim.enter()}', mode)
         for seed in seeds:
             for rate in rates:
-                result = h.E(RUN, [mode,seed,rate,args.park_share,args.minutes*600])
+                result = h.E(RUN, [mode,seed,rate,args.park_share,args.minutes*600,args.demand_minutes*600])
                 if h.errors:
                     raise RuntimeError(h.errors)
                 print(json.dumps(result,ensure_ascii=False), flush=True)
@@ -96,11 +97,12 @@ if __name__ == '__main__':
     parser.add_argument('--rates',nargs='+',type=int,default=[0,3600,7200,10000])
     parser.add_argument('--modes',nargs='+',choices=['normal','aggressive'],default=['aggressive','normal'])
     parser.add_argument('--park-share',type=int,help='override parking share (0 to 100)')
-    parser.add_argument('--minutes',type=int,default=30,help='simulation limit including 10 min of arrivals')
+    parser.add_argument('--demand-minutes',type=int,default=10,help='minutes with new trip demand')
+    parser.add_argument('--minutes',type=int,default=30,help='simulation limit including arrivals')
     parser.add_argument('--jobs',type=int,default=2)
     args=parser.parse_args()
-    if args.park_share is not None and not 0<=args.park_share<=100 or args.minutes<10:
-        parser.error('parking share must be 0..100 and duration at least 10 minutes')
+    if (args.park_share is not None and not 0<=args.park_share<=100) or not 1<=args.demand_minutes<=args.minutes:
+        parser.error('parking share must be 0..100 and 1 <= demand minutes <= duration')
     if args.jobs<1:
         parser.error('jobs must be positive')
     lanes=min(len(args.seeds),max(1,args.jobs//len(args.modes)))

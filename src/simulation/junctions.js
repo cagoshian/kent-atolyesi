@@ -48,6 +48,8 @@ function movementRefuges(e){
  if(e.approachLimit!=null)spans.push({from:e.approachLimit,to:e.L});
  for(const other of e.hit){
   if(other.a===e.a)continue;
+  // Keep the feeder's holding position out of a shared service throat.
+  if(other.b===e.b&&other.move.a.g.o.service)return [];
   const z=e.zones.get(other);
   // A conflict found only by the extended approach/exit scan has no
   // proven internal waiting point. Keep the original stop line.
@@ -242,20 +244,26 @@ function separateQueue(c,t){
 // Cars and scheduled buses use the same snapshot before any spawns.
 // Keep short connectors and the receiving lane free of new departures.
 function indexLandings(d){
- const links=new Set(),out=[];
+ const links=new Set(),out=[],approaches=new Map();
  for(const c of d.cars)if(c.permit){
   const gates=c.r.gates,g=gates[c.idx];
   if(!g)continue;
+  // A mid-block start can be between a grant holder and the same
+  // incoming lane even though the bodies do not yet touch. The new
+  // driver would then wait for an exit reserved by its own follower.
+  const remaining=g.enter-c.s;
+  if(remaining>0)approaches.set(g.e.a,Math.max(remaining,approaches.get(g.e.a)||0));
   for(let i=c.idx+1;i<=g.last;i++)links.add(gates[i].e.a);
   const tail=gates[g.last];
   const s=Math.min(c.r.L,tail.leave+c.r.len*.5+minSpace);
   out.push(tail.landing??=bodyAt(c.r,s))
  }
- d.landings={links,out}
+ d.landings={links,out,approaches}
 }
 function spawnReserved(d,r){
  const first=r.gates[0];
- return first&&first.line<spacing&&d.landings.links.has(first.e.a)||
+ return first&&(first.enter<d.landings.approaches?.get(first.e.a)||
+    first.line<spacing&&d.landings.links.has(first.e.a))||
   d.landings.out.some(p=>overlaps(p,r.first,.45))
 }
 // Earliest possible arrival under maximum acceleration. Never rely on
@@ -533,8 +541,13 @@ function regionalPermits(d){
  // A request may span more than one junction. Sorting each node in
  // isolation lets map / insertion order decide priority downstream.
  requests.sort(requestOrder);
+ const offers=serviceOffers(d,requests);
  for(const {c,g,list} of requests){
   const j=g.e.move.j;
+  const offer=serviceHold(offers,c,g,book);
+  if(offer){c.reason='Servis çıkışına yol ver';c.blockedBy=offer.id;d.stats.yields++;continue}
+  const wait=loopBlock(d,c,g,book);
+  if(wait){c.reason='Kavşak zinciri dolu';c.blockedBy=wait.id;d.stats.loopHolds=(d.stats.loopHolds||0)+1;continue}
   const end=c.r.gates[g.last];
   const street=c.r.streets?.find(t=>t.line>=g.line-.02&&t.line<=end.leave+2);
   if(street&&c.street!==street){const other=streetBlock(d,c.r,street,c);if(other){c.blockedBy=other.id;c.reason="Dar yol dolu";continue}}

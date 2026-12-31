@@ -425,7 +425,7 @@ function regionNetwork(view,cfg){
  assessParkingRoutes(parking,places);
  const guideTargets=new Set(doc.items.filter(o=>o.k==='guide').flatMap(o=>o.rows.map(t=>t.dest)).filter(Boolean));
  const ops=compileBuses({px},stopMap);
- return {source:roads,clear,ops,lightPlans,guideTargets,parking,flares:shifted.size,edges,vertices,places,origins,routing,crossings,links,size,px,unreachable,service:passengerNetwork(px,cfg,ops.plans),zone:view,autoRate:clamp(Math.round((crossings.size*145+origins.length*32)/50)*50,300,7000)}
+ return {source:roads,clear,ops,lightPlans,guideTargets,parking,flares:shifted.size,edges,vertices,places,origins,routing,crossings,links,size,px,unreachable,service:passengerNetwork(px,cfg,ops.plans),zone:view,loops:circulationLoops(edges),autoRate:estimateDemand(origins,crossings)}
 }
 
 // A journey belongs to exactly one vehicle, even as it crosses multiple
@@ -494,6 +494,8 @@ function departureOrder(d){
  return queues.map(pair=>d.clock-credit(pair)>=150?old[k++]:pair)
 }
 function departurePressure(d,r,job){
+ const first=r.gates[0];
+ if(first&&d.flow?.guard.has(first.e.a)&&d.clock-job.created<450)return false;
  if(!d.busy.size)return null;
  const gates=r.gates.filter(g=>d.busy.has(g.e.move.j));
  if(!gates.length)return null;
@@ -553,7 +555,7 @@ function regionArrivals(d){
    const metered=departurePressure(d,r,job);
    if(metered===false)continue;
    const turn=originTurn(d,r,job);
-   if(spawnReserved(d,r))continue;
+   if(spawnReserved(d,r)||fillsCircuit(d,r))continue;
    if((r.leave||d.parking.merging?.length)&&!departureClear(d,r)||!canStartStreet(d,r,turn)||!canPullOut(d,r,job)||d.ops.slots.some(q=>overlaps(q.at,a,1.8)))continue;
    let full=false;
    // A through vehicle may already be committed to the berth at a
@@ -690,7 +692,9 @@ function regionalMotion(d,c){
 }
 function tickRegion(d){
  if(d.failed||!regionReady(d))return;
+ if(d.clock%10===0)networkPressure(d);
  indexLandings(d);launchServices(d);regionArrivals(d);indexTraffic(d);resolveGridlock(d);
+ if(d.clock%10===0)divertTraffic(d);
  if(d.fast&&d.net.flares)for(const c of d.cars)approachChoice(d,c);
  parkingAccess(d);regionalPermits(d);managePassing(d);planBusPasses(d);
  for(const c of d.cars)regionalMotion(d,c);

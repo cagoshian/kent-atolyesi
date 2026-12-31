@@ -95,6 +95,20 @@ Aynı yolda iki farklı kesit aynı şerit düğümünde bitiyorsa `regionalMoti
 
 `approachCurb` yanaşma için kaydırdığı her parçanın eski doğrultudaki ilerlemesini kontrol eder. İlerleme önceki uzunluğun dörtte birinin altına inerse yanaşmayı o parçadan sonra başlatır. Yeterli uzunluk kalmazsa araç mevcut güzergâhını korur. `test_road_clearance.py` bu iki davranışı haritadan bağımsız sınar.
 
+## Şehir trafiği ve bekleme halkaları
+
+`networkflow.js` ağın sabit bilgilerini ve o koşudaki trafiği ayrı tutar. `estimateDemand` her başlangıç noktasının ağırlığını o noktadaki erişilebilir hedeflerin göreli ağırlıklarıyla çarpar. İlk rota üzerindeki her kontrollü manevra için giriş şeridi ve kavşak yükü birikir. Şerit başına 5,5 saniyelik varsayıma DUR için 2, YOL VER için 1 saniye eklenir. Kavşak başına ışıklı geçişlerde 4, diğerlerinde 2,8 saniye kullanılır. Hesap, ağ büyüklüğünden gelen eski tahmini en yoğun şeridin ve kavşağın bütçeleriyle sınırlar. Saatlik talep 50’lik adımlarla 300 ile 7.000 arasında kalır. Bu değerler simülasyon içi tahmindir. Pozitif kullanıcı talebi önceliklidir.
+
+`circulationLoops` bir izin noktasının çıkışından sonraki kontrollü şeride kadar adresleri ve kesintisiz birleşimleri izler. Kullanılabilir uzunluktan duruş ve araç gövdesi paylarını düşer. Her bağlantı için yönlü bir geri dönüş arar. Hesap yerel kalır. En çok on giriş şeridi, bağlantı başına 155 metre ve toplam 3–68 araçlık tahmini alan taranır. Bu sınırlar tüm olası döngülerin bulunmasını garanti etmez.
+
+`networkPressure` bir saniyede bir, içeri girmeye hak kazanmış araçları ilk durabilecekleri kola yazar. En az iki kolda kuyruk oluştuğunda ve tahmini alanın yaklaşık yüzde 78’i dolduğunda koruma başlar. `loopBlock` dışarıdan dolu kola yeni bir giriş isteğini en çok 16 saniye bekletebilir. İzinliler, ışıkla yönetilen kollar ve bekleme zincirinin açılması için gerekli araçlar bu beklemeden muaftır. `fillsCircuit` en çok 12 araçlık halkalarda yeni kalkışları ayrıca kontrol eder. Yola çıkmayan yolculuklar kuyrukta kalır.
+
+`serviceOffers` geçişe hazır olup çizgide 18 saniye durmuş servis kollarını aynı çıkış düğümünde sıralar. Talep devam ederse 25 saniyelik koruma sonrasında beş saniye genel sıralama uygulanır. Araç izin alınca koruma kalkar. `indexLandings` aynı yaklaşımda verilmiş iznin önüne yeni bir araç yerleşmesini de önler.
+
+`routeWeights` ve `divertTraffic` kuyruk maliyetlerini yönlü şeritlere uygular. İkinci kontrol en çok dört kavşak ilerisine bakar. Çizgiye 42 metreden az kalınca yeterli fren mesafesi varsa aynı girişten yeni bir kol aranabilir. Tahmini kazanç en az dokuz saniye ve yüzde 12 olmalıdır. Geçilmiş yol, varış noktası ve varsa park manevrası aynı kalır. Başarılı değişiklikten sonra yeni yoğunluk değerlendirmesi için 40 saniye beklenir.
+
+`checkRecoveries` yol üzerindeki geri çekilmenin ardından yer açılması beklenen aracı izler. Araç 20 saniye içinde geçişi tamamlayamaz ve bir araç boyu ile izleme payı kadar ilerleyemezse o konumda aynı ikili için aynı manevra engellenir. Otopark koridorları kendi geçiş doğrulamasını kullanır.
+
 ## İlerideki bakım
 
 Mevcut modül sınırlarını koruyarak test kapsamı artırılabilir. Paylaşılan küresel durumun açık fonksiyon girdilerine dönüştürülmesi ve ES modüllerine geçiş, ayrı ve kademeli bir çalışma olarak ele alınmalı. Uygulamanın tek HTML dağıtım biçimi korunabilir.

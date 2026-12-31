@@ -399,13 +399,19 @@ function tryShoulder(d,c){
 }
 // Try an alternate legal branch from this same lane. Keep the destination,
 // parking claim and every edge up to the unentered gate unchanged.
-function redirect(d,c){
+function redirect(d,c,proactive=false){
  const r=c.r,g=r.gates[c.idx];
- if(!g||g.line<c.s-.01||c.bus||c.permit||c.street||r.pass||c.redirected||g.e.a.out.length<2)return false;
+ if(!g||g.line<c.s-.01||c.bus||c.permit||c.street||r.pass||c.retreat||c.dynLine!=null||c.redirected||g.e.a.out.length<2)return false;
  const k=r.sections.findIndex(h=>h.e===g.e&&h.start===g.enter);
  if(k<0)return false;
  const prefix=r.sections.slice(0,k).map(h=>h.e),tail=last(r.sections).e;
  const dest=r.arrive?tail.a:tail.b,source=g.e.a;
+ const costOf=e=>e.cost+(e.move&&e.a!==source?d.flow?.delay.get(e.a)||0:0);
+ let limit=150+(r.L-c.s)/8;
+ if(proactive){
+  const old=r.sections.slice(k,r.arrive?-1:undefined).reduce((sum,h)=>sum+costOf(h.e),0);
+  limit=Math.min(limit,old-Math.max(9,old*.12))
+ }
  const closed=new Set(prefix.map(e=>e.a)),jam=new Set(d.cars.filter(q=>q.still>=50).map(q=>q.section.e));
  const {heap,push,pop}=lanePriorityQueue(),best=new Map([[source,0]]),prev=new Map();
  push(source,0);
@@ -415,20 +421,22 @@ function redirect(d,c){
   if(t>best.get(v))continue;
   for(const e of v.out){
    if(e===g.e||closed.has(e.b)||jam.has(e)||e.move?.j===g.e.move.j&&v!==source)continue;
-   const cost=t+e.cost;
-   if(cost>150+(r.L-c.s)/8||cost>=(best.get(e.b)??Infinity))continue;
+   const cost=t+costOf(e);
+   if(cost>limit||cost>=(best.get(e.b)??Infinity))continue;
    best.set(e.b,cost);prev.set(e.b,e);push(e.b,cost)
   }
  }
  if(!prev.has(dest))return false;
  const path=[];
  for(let v=dest;v!==source;){const e=prev.get(v);path.push(e);v=e.a}
+ if(proactive&&path.reduce((sum,e)=>sum+e.L,0)>1.75*(r.parkIn===Infinity?r.L-g.enter:r.parkIn-g.enter)+55)return false;
  const route=prefix.concat(path.reverse(),r.arrive?[tail]:[]);
  const n=itinerary(d.net,r.origin,{route,target:r.target,leave:r.leave,arrive:r.arrive,walk:r.walk});
  const next=n.gates[c.idx];
  if(!next||next.e.move.j!==g.e.move.j||next.line<c.s-.01||dist(bodyAt(n,c.s).p,c.body.p)*d.px>.01||n.streets.some(t=>t.line<c.s-.01&&t.exit>c.s))return false;
+ if(next.line-c.s+.01<c.v*c.v/(2*c.brakeRate)||n.gates.slice(0,c.idx).some((t,i)=>t.e!==r.gates[i].e))return false;
  const profile=driver(d,{id:c.id,r:n,v:0});
- Object.assign(c,{r:n,dynLine:null,servedStop:null,stopGate:null,events:profile.events,section:roadSection(n,c.s),stopped:0,ready:null,rollLine:null,redirected:true,planTick:-1,blockedBy:0});
+ Object.assign(c,{r:n,dynLine:null,servedStop:null,stopGate:null,events:profile.events,section:roadSection(n,c.s),stopped:0,ready:null,rollLine:null,redirected:!proactive,reviewAfter:d.clock+400,planTick:-1,blockedBy:0});
  d.stats.reroutes++;return true
 }
 // Test the previously travelled path backwards. Followers move first.
@@ -477,6 +485,9 @@ function releaseQueue(d,group){
   // Back the follower away, never push the leader into a closing gap.
   if(c.s>=c.r.parkIn&&followsIntoParking(winner,c))continue;
   const path=retreatAisle(c),ahead=retreatAisle(winner);
+  // Do not repeat a manoeuvre which failed at this exact pair of stops.
+  const failed=winner.failedRetreats?.get(c.id);
+  if(failed&&winner.idx===failed.idx&&winner.s<=failed.from+1&&c.s<=failed.other+1)continue;
   if(path&&path.lot!==ahead?.lot)continue;
   const end=path?aisleLanding(winner,ahead,group):0;
   for(const gap of [1.2,2.5,4,5.7,8]){
@@ -509,6 +520,11 @@ function releaseQueue(d,group){
   c.reverseAfter=d.clock+600;c.retreat={target,next,winner:winner.id,until:d.clock+170,origin:c.s};next=c;
   if(c.permit&&c.s<=(c.r.gates[c.idx]?.line??-1)+.01){c.permit=false;c.granted=0}
  }
+ if(!end){
+  const peer=group.find(c=>c.id===winner.blockedBy);
+  (d.recoveries??=new Map()).set(winner.id,{idx:winner.idx,from:winner.s,peer:peer.id,
+   other:peer.s,until:d.clock+200})
+ }
  d.stats.backups++;return true
 }
 function backing(d,c){
@@ -526,8 +542,22 @@ function backing(d,c){
  c.nextBody=body;c.blockedBy=0;c.reason=s<c.s?'Geri çekiliyor':'Geçiş alanı açıyor';
  return true
 }
+function checkRecoveries(d){
+ if(!d.recoveries?.size)return;
+ for(const [id,p]of d.recoveries){
+  const c=d.cars.find(t=>t.id===id);
+  if(!c||c.idx>p.idx||c.s>=p.from+spacing){
+   d.recoveries.delete(id);continue
+  }
+  if(d.clock<p.until)continue;
+  (c.failedRetreats??=new Map()).set(p.peer,p);
+  d.stats.failedRetreats=(d.stats.failedRetreats||0)+1;
+  d.recoveries.delete(id)
+ }
+}
 function resolveGridlock(d){
  if(d.clock%10)return;
+ checkRecoveries(d);
  const now=new Map();
  for(const a of waitCycles(d)){
   a.sort((c,t)=>c.id-t.id);
