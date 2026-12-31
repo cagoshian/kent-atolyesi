@@ -292,6 +292,8 @@ function regionResults(){
   metric('Eşzamanlı geçiş izni',d.passes)+metric('Güvenlik freni',d.holds)+
   metric('Geçiş izni',d.stats.grants)+metric('İleri bekleme izni',d.stats.advances)+metric('Kilitlenme',d.stats.cycles)+metric('Geri çekilme',d.stats.backups)+metric('Rota değişikliği',d.stats.reroutes)+
   metric('Yoğunluk nedeniyle rota değişikliği',d.stats.diverted||0)+metric('İlerleme sağlamayan geri çekilme',d.stats.failedRetreats||0)+
+  (d.stats.unstartedRetreats?metric('Başlayamayan geri çekilme',d.stats.unstartedRetreats):'')+
+  (d.stats.interruptedRetreats?metric('Yarım kalan geri çekilme',d.stats.interruptedRetreats):'')+
   tip('Süreye başlangıç sırası dahildir. Sonuçlar bu senaryoya aittir.')+
   (d.cfg.fleetOn&&d.net.service.count?cap('Hat araçları')+metric('Otobüs seferi',d.ops.runs.reduce((s,q)=>s+q.started,0))+metric('Tamamlanan ring turu',d.ops.runs.reduce((s,q)=>s+q.laps,0))+metric('Otobüs durağı ziyareti',d.ops.visits)+metric('Cep çıkışı',d.ops.merged)+metric('Otobüsü geçen otomobil',d.ops.passed)+metric('Metro istasyonu ziyareti',d.ops.trainStops):'')+
   cap('Son varışlar')+'<div class="fxList">'+(trips||tip('Henüz tamamlanan yolculuk yok.'))+'</div></div>')

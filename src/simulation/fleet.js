@@ -506,6 +506,8 @@ function preventContact(f){
   }
   if(!repeat)break
  }
+ // Advance a reversing queue only after every safety hold has propagated.
+ for(const c of f.cars)if(c.retreat)confirmRetreat(c,f.clock)
 }
 function tickFlow(f){
  if(f.failed)return;

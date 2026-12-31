@@ -1,8 +1,16 @@
 # Değişiklikler
 
-[3.0 betaları](#v30-beta-75) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
+[3.0 betaları](#v30-beta-76) · [3.0 önizlemeleri](#v30-önizleme-2) · [2.x sürümleri](#v271) · [İlk çalışmalar](#ilk-çalışmalar)
 
 Git öncesi sürüm notları arşivdeki HTML dosyaları, uygulama içi kılavuzlar ve kaynak kodu karşılaştırılarak hazırlandı. Her kayıt ilgili sürümdeki değişiklikleri anlatır.
+
+## v3.0 Beta 7.6
+
+- Farklı kollardan aynı çıkış şeridine katılacak araçlar, ilk araç birleşme alanını boşaltana kadar bekliyor. Bağımsız hareketlerde eşzamanlı geçiş korunuyor.
+- Motor, yaklaşım taramasından sonra duracak aracın gövdesini kesişen güzergâhlarla yeniden karşılaştırıyor. Çakışma sürüyorsa çizgiyi 10 cm adımlarla geri alıyor.
+- Geri çekilmenin tamamlanması, son çarpışma kontrolünden sonra aracın ulaştığı konuma göre belirleniyor. Başlayamayan ve yarıda kalan manevralar ayrı sayılıyor. Bekleme süresi dolduğunda yeniden denenebiliyor.
+- Tamamlanmasına rağmen geçişi açmayan bir manevra, çevrede yer açıldığında tekrar değerlendirilebiliyor.
+- Yerleşik Ada kentindeki K18 için agresif 102 ve normal 117 koşuları kalıcı testlere eklendi. Çıkış şeridi, durma konumu ve geri manevra kararları ayrıca sınanıyor.
 
 ## v3.0 Beta 7.5
 

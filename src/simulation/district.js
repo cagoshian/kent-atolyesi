@@ -191,28 +191,28 @@ function regionNetwork(view,cfg){
  // Stop clear of close, skew merges where the two painted roads share
  // pavement well beyond the mathematical crossing of the centre lines.
  for(const [j,list] of crossings){
-  const approaches=new Map();
+  const approaches=new Map(),paths=new Map(),conflicts=new Map();
   const clearance=(l,p)=>l.g.park?Math.max(0,Math.min(...l.g.park.centers.map(t=>dist(p,at(l.g,t))*px))-12.2):43;
   for(const e of list){
    if(!approaches.has(e.a)){
-    const row=[];
-    for(const l of links)if(l.b===e.a&&!l.change){
-     const L=l.way.L*px;
-     for(let u=1;u<Math.min(L,clearance(l,last(l.pts)));u+=.57)row.push({u,b:bodyAt({way:l.way,px},L-u)})
-    }
+    const row=[],parts=[];
+    const sample=(way,start,span,step,feeder=false)=>{
+     const route={way,px},length=way.L*px,end=start+Math.min(length,span);
+     parts.push({route,start,length,end,feeder});
+     for(let t=feeder?0:1;t<end-start;t+=step)
+      row.push({u:start+t,b:bodyAt(route,length-t),feeder})
+    };
+    for(const l of links)if(l.b===e.a&&!l.change)sample(l.way,0,clearance(l,last(l.pts)),.57);
     if(e.a.branch){
      const {L,way,a}=e.a.branch;
      // A flare is only the last section of the incoming lane. An
      // opposing exit may cross the common feeder *before* the fork.
      // Trace it upstream too, without treating siblings as opponents.
-     for(let u=1;u<L;u+=.42)row.push({u,b:bodyAt({way,px},L-u)});
-     for(const l of links)if(l.b===a&&!l.change){
-      const length=l.way.L*px;
-      const span=Math.min(length,43-L,clearance(l,last(l.pts)));
-      for(let t=0;t<span;t+=.42)row.push({u:L+t,b:bodyAt({way:l.way,px},length-t),feeder:true})
-     }
+     sample(way,0,L,.42);
+     for(const l of links)if(l.b===a&&!l.change)
+      sample(l.way,L,Math.min(43-L,clearance(l,last(l.pts))),.42,true)
     }
-    approaches.set(e.a,row)
+    paths.set(e.a,parts);conflicts.set(e.a,[]);approaches.set(e.a,row)
    }
    e.release=2.4;
   }
@@ -248,6 +248,7 @@ function regionNetwork(view,cfg){
      if(incoming.some(a=>touches(t,a,.35)))wait=Math.max(wait,t.u+.55);
     for(const t of row)if(sweep.some(a=>touches(t,a,.12)))wait=Math.max(wait,t.u+.35);
     if(wait>0&&(v!==e.a||wait>5.8)){
+     if(v!==e.a)conflicts.get(v).push(sweep,incoming);
      v.stopBack=Math.max(v.stopBack||0,wait);
      for(const other of list)if(other.a===v){e.hit.add(other);other.hit.add(e)}
     }
@@ -264,11 +265,14 @@ function regionNetwork(view,cfg){
    let wait=0;
    for(const t of row)if(prefix.some(q=>overlaps(t.b,q.b,.35)))wait=Math.max(wait,t.u+.55);
    if(!wait)continue;
+   conflicts.get(w).push(prefix.map(t=>t.b));
    w.stopBack=Math.max(w.stopBack||0,wait);
    for(const e of list)if(e.a===v)for(const q of list)if(q.a===w){
     e.hit.add(q);q.hit.add(e)
    }
   }
+  for(const [v,parts] of paths)if(v.stopBack)
+   v.stopBack=refineStop(v.stopBack,parts,conflicts.get(v))
  }
  // Keep the geometry and road effects of a joint even when its lane
  // continues uninterrupted. A split can share an approach. A merge

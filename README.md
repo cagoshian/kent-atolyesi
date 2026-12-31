@@ -2,7 +2,7 @@
 
 Geometrik şehir ve yol tasarımı, toplu taşıma planlama ve trafik simülasyonu. Roblox'taki Ada kenti için başlayan bağımsız tarayıcı uygulaması.
 
-**Güncel sürüm** v3.0 Beta 7.5. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
+**Güncel sürüm** v3.0 Beta 7.6. Derleme çıktısı çevrimdışı açılabilen tek bir HTML dosyasıdır. Bu depo uygulamanın güncel düzenlenebilir kaynaklarını, gömülü örnek verilerini, fontlarını ve testlerini içerir.
 
 ## Başlangıç
 
@@ -21,7 +21,7 @@ npm run check
 ```
 
 - `dist/index.html` — tek dosyalık çalışan uygulama.
-- `dist/KentAtolyesi-v3.0-Beta-7.5.html` — dağıtılabilir sürüm dosyası.
+- `dist/KentAtolyesi-v3.0-Beta-7.6.html` — dağıtılabilir sürüm dosyası.
 - `dist/app.js` — sözdizimi denetimi ve hata ayıklama için birleştirilmiş JavaScript.
 
 `dist/` yeniden üretilebilir ve Git tarafından izlenmez. Geliştirmeleri `src/` altında yap.
@@ -75,13 +75,17 @@ python tests/diagnose.py run '["clear",42,3600,5000,2000,8,0]'
 
 Bu araçlar JSON sonuç döndüren deney senaryolarıdır. Bazı senaryolar önceden yüklenmiş harita veya açık simülasyon gerektirir.
 
-### Beta 7.5 ile şehir trafiği
+### Şehir trafiği
+
+Beta 7.6, farklı girişlerden aynı şeride katılan araçların sırasını korur. Durma konumunu araç gövdesiyle kontrol eder. Şehir sonuçlarında hiç başlayamayan, yarım kalan ve tamamlandığı halde yolu açamayan geri çekilmeleri ayrı izleyebilirsin.
 
 Saatlik talebi 0 bırakırsan motor, erişilebilir rotalarda beklenen şerit ve kavşak yüklerine göre bir başlangıç değeri seçer. Sayı girdiğinde o hedef aynen kullanılır. Karşılaştırmalı testte sürüş modunu, tohumu, park tercihini, talep süresini ve saatlik talebi sabit tut.
 
 Birbirine bağlı kuyrukların etkisini görmek için sonuçlardaki yoldaki araçlarla henüz kalkış yapamamış yolculukları birlikte değerlendir. Yoğunluk nedeniyle yapılan rota değişiklikleri toplam değişikliklerin içinde sayılır. Geri çekilme sayısı bir manevra sayacıdır. Bekleyen araç ilerleyemediyse sonuçlarda ayrıca gösterilir.
 
 ### Kavşak ve kalkış testleri
+
+`npm test -- junction_k18 movement_clearance network_flow` birleşme, durma çizgisi ve geri çekilme kararlarını denetler. K18 testinde yerleşik Ada kenti kullanılır. Saatlik talep 7.200, park tercihi %25, yeni yolculuk üretimi 10 dakika ve toplam süre sınırı 30 dakikadır. Agresif modda 102, normal modda 117 tohumu kullanılır. Her iki koşuda da tüm yolculukların tamamlanması, kuyruğun boşalması ve temas ya da ihlal görülmemesi gerekir.
 
 `npm test -- junction_preentry fair_departures network_flow dynamic_route` yerleşik Ada kentindeki çift izin vakasını, kalkış sırasını, kapalı kuyrukta boşluk bırakmayı, servis çıkışını ve yoldayken rota değiştirmeyi doğrular.
 

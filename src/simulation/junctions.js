@@ -58,6 +58,26 @@ function movementRefuges(e){
  }
  return safeStops(spans,e.L,lenCar)
 }
+// Confirm the actual stop after combining constraints from all movements.
+// Sampling an approach every 0.57 m and adding 0.35 m to the last hit
+// can still leave the front corner in the sweep. Follow the lane upstream
+// (including the feeder of a flare) only while the proposed pose is unsafe.
+function refineStop(back,paths,conflicts){
+ if(!back||!conflicts.length)return back;
+ const end=Math.max(0,...paths.map(p=>p.end));
+ let u=Math.max(back,lenCar/2+.55);
+ while(u<end){
+  const unsafe=paths.some(p=>{
+   if(u<p.start||u>p.end)return false;
+   const body=bodyAt(p.route,p.start+p.length-u);
+   return conflicts.some(sweep=>sweep.some(b=>
+    (!p.feeder||body.u*b.u+body.v*b.v<-.45)&&overlaps(body,b,.32)))
+  });
+  if(!unsafe)break;
+  u=Math.min(end,u+.1)
+ }
+ return u>Math.max(back,lenCar/2+.55)?u:back
+}
 function accessGate(e,start,end,len){
  const line=Math.max(0,start-Math.max(e.a.stopBack||0,lenCar/2+.55)-(len-lenCar)*.5);
  return {e,enter:start,leave:end,line,control:e.control,mustStop:e.control==='stop'}
@@ -145,6 +165,10 @@ function conflictHeld(c,g,t,h,limit=Infinity,otherLimit=Infinity){
  if(g.e.b===h.e.b||g.e.release>2.4||h.e.release>2.4)return true;
  return t.s<=h.enter+b.to+.85&&c.s<=g.enter+a.to+.85
 }
+
+// An arrival forecast cannot guarantee that a leader will keep moving
+// through a common outlet. The active claim includes rear clearance.
+function sharedOutlet(e,q){return e.b===q.b&&e.a!==q.a}
 
 // Claims are rebuilt before admitting anyone each tick. The per-car limit
 // must never be stored on a shared, cached itinerary.
@@ -564,6 +588,9 @@ function regionalPermits(d){
    }
    for(const t of group(part.e.move.j).active){
     if(!conflictHeld(c,part,t.c,t.g,Infinity,t.limit))continue;
+    if(sharedOutlet(part.e,t.g.e)){
+     (c.waitingFor??=[]).push(t.c.id);blocked??=t.c;continue
+    }
     if(part.e.merge&&t.g.e.merge&&t.g.e.b===part.e.b&&
        part.leave-part.line-(t.g.leave-t.c.s)>=c.gap+.25)continue;
     if(!c.bus&&!t.c.bus&&t.limit==null&&!part.mustStop&&!t.g.mustStop&&!part.e.merge&&!part.e.move.j.tap&&regionalGap(d,c,part,t.c,t.g)){pass=true;continue}

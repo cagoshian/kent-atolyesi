@@ -30,7 +30,7 @@ function freeWindow(c,q,tick,endA,endB){
  return true
 }
 function fitsGap(f,c,q){
- if(!f.fast||f.j.tap||f.closed.has(q.r.b.arm.idx)||c.r.a===q.r.a)return false;
+ if(!f.fast||f.j.tap||f.closed.has(q.r.b.arm.idx)||c.r.a===q.r.a||sharedOutlet(c.r,q.r))return false;
  const a=c.r.conflicts.get(q.r),b=q.r.conflicts.get(c.r);
  if(!a||!b)return false;
  if(f.cars.some(t=>t!==q&&t.permit&&t.r===q.r&&t.s>q.s&&t.s-q.s<spacing*1.9))return false;

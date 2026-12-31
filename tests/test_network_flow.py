@@ -4,7 +4,7 @@ from harness import APP, browser_session
 
 with browser_session('network_flow') as h:
     api = ('indexLandings,spawnReserved,fillsCircuit,circulationLoops,networkPressure,loopBlock,checkRecoveries,'
-           'serviceOffers,serviceHold,estimateDemand,routeWeights,')
+           'serviceOffers,serviceHold,estimateDemand,routeWeights,confirmRetreat,retreatTraffic,sameRetreat,')
     src = APP.read_text(encoding='utf-8').replace(
         'return {neighbourhoodDemo,', 'return {' + api + 'neighbourhoodDemo,')
     h.p.route('**/flow.html', lambda r: r.fulfill(body=src, content_type='text/html'))
@@ -81,11 +81,43 @@ with browser_session('network_flow') as h:
       const demand=other=>sim.estimateDemand([{weight:1,options:[
         {weight:1,route:[road]},{weight:1,route:[other]}]}],{size:40});
       ok(demand(road)<demand(first.e),'load concentrated into one lane');
-      const trial={idx:0,from:12,peer:6,other:20,until:200};
+      const winner=d.cars[0];
+      winner.body={x:10,y:0};
+      const peer={id:6,idx:0,s:20,body:{x:14,y:0}};
+      const behind={id:8,body:{x:18,y:0}};
+      d.cars.push(peer,behind);
+      const action={target:18.8};
+      const trial={idx:0,from:12,peer:6,other:20,peerIdx:0,until:200,action,
+                   traffic:sim.retreatTraffic(d,winner,peer)};
+      peer.retreat=action;
+      const check=()=>{
+        d.recoveries=new Map([[1,{...trial}]]);
+        sim.checkRecoveries(d);
+        ok(!winner.failedRetreats,'unfinished attempt banned');
+      };
+      // A proposed step cancelled by the final collision check never happened.
+      peer.nextS=peer.s;
+      sim.confirmRetreat(peer,120);check();
+      ok(d.stats.unstartedRetreats===1,'did not move');
+      peer.nextS=19.7;
+      sim.confirmRetreat(peer,121);check();
+      ok(d.stats.interruptedRetreats===1,'moved without reaching the target');
+      peer.nextS=action.target;
+      sim.confirmRetreat(peer,130);
+      ok(action.end===168,'target confirmed');
       d.recoveries=new Map([[1,trial]]);
       d.cars[0].s=13.2;
       sim.checkRecoveries(d);
       ok(d.stats.failedRetreats===1&&d.cars[0].failedRetreats.get(6)===trial,'no net progress');
+      winner.s=12;
+      ok(sim.sameRetreat(d,winner,peer),'unchanged joint blockage');
+      behind.body.x+=.1;
+      ok(sim.sameRetreat(d,winner,peer),'ignore small jitter');
+      behind.body.x+=2;
+      ok(!sim.sameRetreat(d,winner,peer),'rear space opened');
+      winner.failedRetreats.set(peer.id,trial);
+      d.cars.pop();
+      ok(!sim.sameRetreat(d,winner,peer),'neighbour left');
       d.recoveries.set(1,trial);d.cars[0].idx=1;sim.checkRecoveries(d);
       ok(!d.recoveries.size&&d.stats.failedRetreats===1,'gate cleared');
       return [loop.space,demand(road),demand(first.e)]

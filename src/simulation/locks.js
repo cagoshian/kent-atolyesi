@@ -477,6 +477,35 @@ function backPlan(d,c,distance,plan=new Map(),lot=null){
  }
  return true
 }
+// A failed clearance only describes the surroundings of that attempt.
+// Keep positions, not references to drivers or their cached routes.
+function retreatTraffic(d,winner,peer){
+ const traffic=new Map();
+ for(const c of d.cars){
+  if(c===peer||c===winner)continue;
+  const b=c.body;
+  for(const p of [winner.body,peer.body]){
+   if(p.level!=null&&b.level!=null&&p.level!==b.level)continue;
+   if(Math.hypot(b.x-p.x,b.y-p.y)>12)continue;
+   traffic.set(c.id,{x:b.x,y:b.y});break
+  }
+ }
+ return traffic
+}
+function sameRetreat(d,winner,peer){
+ const trial=winner.failedRetreats?.get(peer.id);
+ if(!trial)return false;
+ if(winner.idx===trial.idx&&peer.idx===trial.peerIdx&&
+    Math.abs(winner.s-trial.from)<1&&Math.abs(peer.s-trial.other)<1){
+  const now=retreatTraffic(d,winner,peer);
+  if(now.size===trial.traffic.size&&[...now].every(([id,b])=>{
+   const p=trial.traffic.get(id);
+   return p&&Math.hypot(p.x-b.x,p.y-b.y)<.6
+  }))return true
+ }
+ winner.failedRetreats.delete(peer.id);
+ return false
+}
 function releaseQueue(d,group){
  let best=null;
  for(const c of group){
@@ -485,9 +514,7 @@ function releaseQueue(d,group){
   // Back the follower away, never push the leader into a closing gap.
   if(c.s>=c.r.parkIn&&followsIntoParking(winner,c))continue;
   const path=retreatAisle(c),ahead=retreatAisle(winner);
-  // Do not repeat a manoeuvre which failed at this exact pair of stops.
-  const failed=winner.failedRetreats?.get(c.id);
-  if(failed&&winner.idx===failed.idx&&winner.s<=failed.from+1&&c.s<=failed.other+1)continue;
+  if(!path&&sameRetreat(d,winner,c))continue;
   if(path&&path.lot!==ahead?.lot)continue;
   const end=path?aisleLanding(winner,ahead,group):0;
   for(const gap of [1.2,2.5,4,5.7,8]){
@@ -523,7 +550,8 @@ function releaseQueue(d,group){
  if(!end){
   const peer=group.find(c=>c.id===winner.blockedBy);
   (d.recoveries??=new Map()).set(winner.id,{idx:winner.idx,from:winner.s,peer:peer.id,
-   other:peer.s,until:d.clock+200})
+   peerIdx:peer.idx,other:peer.s,until:d.clock+200,action:peer.retreat,
+   traffic:retreatTraffic(d,winner,peer)})
  }
  d.stats.backups++;return true
 }
@@ -537,10 +565,17 @@ function backing(d,c){
  // Recheck the actual step rather than relying on the original plan.
  let body=s<c.s?bodyAt(c.r,s):c.body;
  if(s<c.s&&!atRest(d,body)){s=c.s;body=c.body}
- if(s<=p.target+.001)p.end??=d.clock+38;
  c.nextS=s;c.nextV=s<c.s?(c.s-s)*10:0;
  c.nextBody=body;c.blockedBy=0;c.reason=s<c.s?'Geri çekiliyor':'Geçiş alanı açıyor';
  return true
+}
+// Only the final pose accepted by preventContact counts. A proposed step
+// may be frozen by a neighbouring car in the same simulation tick.
+function confirmRetreat(c,tick){
+ const p=c.retreat;
+ if(!p||p.end!=null)return;
+ if(c.nextS<c.s)p.moved=true;
+ if(c.nextS<=p.target+.001)p.end=tick+38
 }
 function checkRecoveries(d){
  if(!d.recoveries?.size)return;
@@ -550,8 +585,17 @@ function checkRecoveries(d){
    d.recoveries.delete(id);continue
   }
   if(d.clock<p.until)continue;
-  (c.failedRetreats??=new Map()).set(p.peer,p);
-  d.stats.failedRetreats=(d.stats.failedRetreats||0)+1;
+  // An unstarted or interrupted retreat does not disqualify another
+  // attempt after the regular cooldown. Keep the parking policy separate.
+  const action=p.action;
+  if(action.end!=null){
+   delete p.action;
+   (c.failedRetreats??=new Map()).set(p.peer,p);
+   d.stats.failedRetreats=(d.stats.failedRetreats||0)+1
+  }else{
+   const key=action.moved?'interruptedRetreats':'unstartedRetreats';
+   d.stats[key]=(d.stats[key]||0)+1
+  }
   d.recoveries.delete(id)
  }
 }

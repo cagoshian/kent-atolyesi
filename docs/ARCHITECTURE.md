@@ -49,6 +49,12 @@ Ağ derlenirken `laneSweep` her manevrada yönlendirilmiş gövde örnekleri ür
 
 `turnDue` çizgide bekleyen ve geçiş istemeye hazır ilk aracı seçer. Bölgesel simülasyonda koruma bağlı geçişlerde 10 saniye, bağımsız geçişlerde 18 saniye sonra devreye girebilir. Tek kavşak görünümünde bu süre 11 saniyedir. Bu eşikler geçiş süresini garanti etmez. `protectTurn` ve `protectedTurn` her adımda çakışan yeni talepleri tekrar karşılaştırır. İzni verilmiş araçlar ve bekleyenin yolunu açması gerekenler sırada geriye alınmaz. Sayaçlardan `stats.windows` zaman hesabıyla verilen izinleri, `stats.yields` sıra koruması nedeniyle ertelenen istekleri sayar. Aynı araç birden fazla adımda ertelenebilir.
 
+### Birleşme izni ve durma çizgisi
+
+`sharedOutlet`, giriş düğümleri farklıyken çıkış şeridi düğümü aynı olan iki hareketi tanır. Birleştikleri yolun kimliği tek başına yeterli değildir. `regionalPermits` etkin bir çakışmayı saptadıktan sonra ortak şeritteki izni zaman tahminiyle aşamaz. Aracın arkası çıkıştan kurtulana kadar önceki hareketin kaydı korunur. Tek kavşak simülasyonunda `fitsGap` aynı kuralı uygular.
+
+`regionNetwork` yaklaşım geometrisini ilk taramada saklar. `refineStop`, kesişen hareketlerin ortak sınırı belirlendikten sonra aracın duracağı konumda gövdeyi 0,32 m payla tekrar sınar. Gerekirse yaklaşımın taranabilen kısmında 0,10 m adımlarla geriye gider. Ayrılan bir şeritten önceki ortak yol ve park alanına kadar olan tarama sınırı korunur. Bu işlem ağ hazırlanırken çalışır.
+
 ### Girişten önce başlayan ortak alan
 
 Bir geçişin ilk gövde örneği zaten ortak alandaysa `sharedStart` yaklaşımı durma çizgisine kadar geri tarar. Yarım metre aralıklı örneklerde 0,32 m güvenlik payıyla her noktanın diğer araç tarafından en son hangi konumda işgal edildiği saklanır. `differentWindows` ve `linkedWindow` izin isterken iki aracın o anki konumuna göre bu aralığı daraltır. Önbellek güzergâh, geçiş ve tarama sonuna bağlıdır. Geçici sollama eğrileri önbelleğe girmez.
@@ -107,7 +113,9 @@ Aynı yolda iki farklı kesit aynı şerit düğümünde bitiyorsa `regionalMoti
 
 `routeWeights` ve `divertTraffic` kuyruk maliyetlerini yönlü şeritlere uygular. İkinci kontrol en çok dört kavşak ilerisine bakar. Çizgiye 42 metreden az kalınca yeterli fren mesafesi varsa aynı girişten yeni bir kol aranabilir. Tahmini kazanç en az dokuz saniye ve yüzde 12 olmalıdır. Geçilmiş yol, varış noktası ve varsa park manevrası aynı kalır. Başarılı değişiklikten sonra yeni yoğunluk değerlendirmesi için 40 saniye beklenir.
 
-`checkRecoveries` yol üzerindeki geri çekilmenin ardından yer açılması beklenen aracı izler. Araç 20 saniye içinde geçişi tamamlayamaz ve bir araç boyu ile izleme payı kadar ilerleyemezse o konumda aynı ikili için aynı manevra engellenir. Otopark koridorları kendi geçiş doğrulamasını kullanır.
+`confirmRetreat` son çarpışma kontrolünden sonra kabul edilen hareketi kaydeder. `checkRecoveries` geçiş bekleyen aracı 20 saniye izler. Araç kavşağı geçer veya bir araç boyu ve izleme payı kadar ilerlerse kayıt silinir. Aksi durumda hedefe ulaşan, yarıda kalan ve hiç başlayamayan manevralar ayrı sayılır. Son iki durumda 60 saniyelik olağan tekrar aralığı sonrasında yol yeniden denetlenir.
+
+`sameRetreat` tamamlanıp geçişi açamayan manevrayı aynı koşullarda tekrar seçmez. Araçlardan biri başka bir geçişe ulaştığında, konumu en az 1 m değiştiğinde veya 12 m çevredeki aynı seviyede bulunan araçlar değiştiğinde bu engel kalkar. Çevredeki araçların en az 0,60 m yer değiştirmesi de yeterlidir. Yeni plan yine geri manevra ve temas kontrollerinden geçer. Otopark koridorları kendi geçiş doğrulamasını kullanır.
 
 ## İlerideki bakım
 
